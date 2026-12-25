@@ -3,6 +3,15 @@ import SwiftUI
 import Testing
 @testable import CoreWarUI
 
+private final class GridLayoutHost: NSHostingView<CoreGridView> {
+    var passes = 0
+
+    override func layout() {
+        passes += 1
+        super.layout()
+    }
+}
+
 @MainActor
 struct DisplayTests {
     @Test func pausedGridHasAFiniteAnimationSchedule() throws {
@@ -13,6 +22,28 @@ struct DisplayTests {
         let end = try #require(frames.last).timeIntervalSinceReferenceDate
         #expect(end - change >= 1.2 && end - change <= 1.25)
         #expect(zip(frames, frames.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test func pausedGridStopsRequestingLayoutAfterTheFade() async throws {
+        let session = BattleSession()
+        session.reset()
+        let host = GridLayoutHost(rootView: CoreGridView(session: session, interactive: false))
+        let bounds = NSRect(x: 0, y: 0, width: 640, height: 450)
+        let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        host.frame = bounds
+        host.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        #expect(host.passes > 0)
+
+        // An exhausted explicit TimelineView can still drive layout without
+        // drawing another frame. Count actual layout passes, allowing a few
+        // incidental AppKit updates while other tests run.
+        try await Task.sleep(for: .milliseconds(1500))
+        host.passes = 0
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(host.passes < 8)
     }
 
     @Test func lessonChoicesFitTheMinimumWindow() throws {

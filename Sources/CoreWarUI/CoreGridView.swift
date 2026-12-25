@@ -206,6 +206,7 @@ public struct CoreGridView: View {
     private let session: BattleSession
     private let interactive: Bool
     @FocusState private var focused: Bool
+    @State private var fadeTime = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
@@ -219,6 +220,24 @@ public struct CoreGridView: View {
         (0...37).map { Date(timeIntervalSinceReferenceDate: change + Double($0) / 30) }
     }
 
+    // On macOS 27 an exhausted explicit TimelineView can keep scheduling
+    // layout indefinitely. Drive only the remaining frames, then leave a
+    // static Canvas. A new step, playback or window closure cancels the task.
+    private func fade(since change: Double) async {
+        let start = max(change, Date.timeIntervalSinceReferenceDate)
+        let origin = ContinuousClock.now
+        fadeTime = start
+        for frame in Self.fadeFrames(since: change) {
+            let time = frame.timeIntervalSinceReferenceDate
+            guard time > start else { continue }
+            let deadline = origin.advanced(by: .seconds(time - start))
+            do {
+                try await Task.sleep(until: deadline, clock: .continuous)
+            } catch { return }
+            fadeTime = time
+        }
+    }
+
     private func board(at time: Double) -> some View {
         Canvas { context, size in
             draw(in: &context, size: size, now: time)
@@ -229,10 +248,6 @@ public struct CoreGridView: View {
         let lastChange = session.render.activity.lastChange
         let running = session.isRunning
         GeometryReader { proxy in
-            // Only playback needs an unbounded clock. A hidden lesson can
-            // retain its view after its settling task has been cancelled.
-            // Schedule the last 1.2 seconds of pulses explicitly so that
-            // even in that case the grid stops asking for frames.
             Group {
                 if reduceMotion {
                     board(at: lastChange + 2)
@@ -241,9 +256,8 @@ public struct CoreGridView: View {
                         board(at: timeline.date.timeIntervalSinceReferenceDate)
                     }
                 } else {
-                    TimelineView(.explicit(Self.fadeFrames(since: lastChange))) { timeline in
-                        board(at: max(lastChange, timeline.date.timeIntervalSinceReferenceDate))
-                    }
+                    board(at: max(lastChange, fadeTime))
+                        .task(id: lastChange) { await fade(since: lastChange) }
                 }
             }
             .contentShape(Rectangle())

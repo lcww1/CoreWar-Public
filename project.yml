@@ -38,7 +38,7 @@ targets:
         INFOPLIST_FILE: MacApp/Info.plist
         INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Liam Welsh"
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: 4
+        CURRENT_PROJECT_VERSION: 5
         SWIFT_VERSION: "6.0"
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) COREWAR_SANDBOX"
         CODE_SIGN_STYLE: Automatic
