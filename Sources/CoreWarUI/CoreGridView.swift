@@ -209,22 +209,41 @@ public struct CoreGridView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
-    @State private var settledAt: Double?
 
     public init(session: BattleSession, interactive: Bool = true) {
         self.session = session
         self.interactive = interactive
     }
 
+    static func fadeFrames(since change: Double) -> [Date] {
+        (0...37).map { Date(timeIntervalSinceReferenceDate: change + Double($0) / 30) }
+    }
+
+    private func board(at time: Double) -> some View {
+        Canvas { context, size in
+            draw(in: &context, size: size, now: time)
+        }
+    }
+
     public var body: some View {
         let lastChange = session.render.activity.lastChange
-        let settled = !session.isRunning && settledAt == lastChange
+        let running = session.isRunning
         GeometryReader { proxy in
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || settled)) { timeline in
-                let now = reduceMotion || settled ? lastChange + 2 : timeline.date.timeIntervalSinceReferenceDate
-                Canvas { context, size in
-                    draw(in: &context, size: size,
-                         now: now)
+            // Only playback needs an unbounded clock. A hidden lesson can
+            // retain its view after its settling task has been cancelled.
+            // Schedule the last 1.2 seconds of pulses explicitly so that
+            // even in that case the grid stops asking for frames.
+            Group {
+                if reduceMotion {
+                    board(at: lastChange + 2)
+                } else if running {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                        board(at: timeline.date.timeIntervalSinceReferenceDate)
+                    }
+                } else {
+                    TimelineView(.explicit(Self.fadeFrames(since: lastChange))) { timeline in
+                        board(at: max(lastChange, timeline.date.timeIntervalSinceReferenceDate))
+                    }
                 }
             }
             .contentShape(Rectangle())
@@ -244,11 +263,6 @@ public struct CoreGridView: View {
             }
         }
         .background(Palette.coreBackground)
-        .task(id: session.isRunning ? nil : lastChange) {
-            guard !session.isRunning else { return }
-            try? await Task.sleep(for: .milliseconds(1250))
-            if !Task.isCancelled { settledAt = lastChange }
-        }
         .allowsHitTesting(interactive)
         .focusable(interactive, interactions: .edit)
         .focused($focused)

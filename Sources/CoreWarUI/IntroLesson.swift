@@ -61,10 +61,10 @@ final class IntroLesson {
     var predictionFeedback: String? {
         switch (page, choice) {
         case (.copy, 4290): "Imp moves forward. Try adding one to 4291."
-        case (.copy, 4291): "4291 is the source. Add one to find the destination."
+        case (.copy, 4291): "4291 is the source. Add one to it."
         case (.copy, 4292): "Imp copied itself to 4292. It will execute that copy next."
-        case (.pointer, 3416): "3416 holds the pointer. The next target is four cells past 3420."
-        case (.pointer, 3420): "3420 was the first hit. Move four cells farther."
+        case (.pointer, 3416): "3416 holds the pointer. Add 4 to 3420."
+        case (.pointer, 3420): "3420 was the first hit. Add 4 more."
         case (.pointer, 3424): "The second bomb landed at 3424. Will one reach Imp in time?"
         default: nil
         }

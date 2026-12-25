@@ -102,6 +102,80 @@ import Testing
         #expect(w.sourceLines == [9, 9, 12])
     }
 
+    @Test func equBodiesBindCountersAtEachUse() throws {
+        let definitions = """
+        count for 2
+        offset&count equ count+2
+        rof
+        """
+        let source = definitions + "\ncount for 2\ndat offset01,offset02\nrof"
+        let warrior = try Assembler.assembleOrThrow(source, config: .standard)
+        #expect(warrior.code.map(\.aValue) == [3, 4])
+        #expect(warrior.code.map(\.bValue) == [3, 4])
+        let unbound = Assembler.assemble(definitions + "\ndat offset01", config: .standard)
+        #expect(unbound.errors.contains { $0.line == 4 && $0.message.contains("undefined") })
+    }
+
+    @Test func equAliasesIncludePrecedingLabels() throws {
+        let source = "first\nsecond third equ #3\ndat first,second\ndat third"
+        let warrior = try Assembler.assembleOrThrow(source, config: .standard)
+        let expected = try Assembler.assembleOrThrow("dat #3,#3\ndat #3", config: .standard)
+        #expect(warrior.code == expected.code)
+        #expect(Assembler.assemble("first\nfirst equ 5\ndat first", config: .standard).warrior == nil)
+        #expect(Assembler.assemble("first equ 5\nequ 3\ndat first", config: .standard).warrior == nil)
+    }
+
+    @Test func assertionsAndComparisonChainsMatchPMARS() throws {
+        let source = """
+        start dat 2 == 1 < 2, 1 < 2 == 1
+        ;assert start == -1
+        for 2 == 1 < 2
+        dat 2 == (1 < 2)
+        ;assert start == -2
+        rof
+        """
+        let warrior = try Assembler.assembleOrThrow(source, config: .standard)
+        #expect(warrior.code.map(\.aValue) == [1, 0])
+        #expect(warrior.code.map(\.bValue) == [1, 0])
+        #expect(Assembler.assemble("start dat 0\n;assert start == 0", config: .standard).warrior == nil)
+    }
+
+    @Test func logicalOperatorsEvaluateBothSides() {
+        for statement in ["dat 1 || 1/0", "dat 0 && missing", "for 0 && 1%0\nrof", ";assert 1 || missing"] {
+            let result = Assembler.assemble("jmp 0\n" + statement, config: .standard)
+            #expect(result.errors.contains { $0.line == 2 &&
+                ($0.message.contains("zero") || $0.message.contains("undefined")) })
+        }
+    }
+
+    @Test func joinStartsWithAnIdentifierAndKeepsItsSpelling() throws {
+        let source = "i for 2\ni&i dat i\nrof\njmp i01"
+        let warrior = try Assembler.assembleOrThrow(source, config: .standard)
+        #expect(warrior.code.map(\.bValue) == [1, 2, 0])
+        #expect(warrior.code.last?.aValue == 7998)
+        let malformed = Assembler.assemble("i for 1\ndat 1&i\nrof", config: .standard)
+        #expect(malformed.errors.contains { $0.line == 2 && $0.message.contains("&") })
+    }
+
+    @Test func logicalNotBindsBeforeArithmetic() throws {
+        let source = "flag equ !0\nfor flag && !!1\ndat !0+1,!(0+1)\nrof"
+        let warrior = try Assembler.assembleOrThrow(source, config: .standard)
+        #expect(warrior.code.map(\.aValue) == [2])
+        #expect(warrior.code.map(\.bValue) == [0])
+    }
+
+    @Test func configurationAndCurrentLineCannotBeShadowed() throws {
+        for name in ["CURLINE", "CORESIZE", "ROUNDS", "WARRIORS"] {
+            for declaration in ["\(name) equ 7", "\(name) dat 0"] {
+                let result = Assembler.assemble(declaration + "\ndat 0", config: .standard)
+                #expect(result.errors.contains { $0.line == 1 && $0.message.contains("reserved") })
+            }
+        }
+        let warrior = try Assembler.assembleOrThrow("curline equ 7\ndat CURLINE,curline", config: .standard)
+        #expect(warrior.code[0].aValue == 0)
+        #expect(warrior.code[0].bValue == 7)
+    }
+
     @Test func diagnosticsPointToOriginalLines() {
         for (source, line, message) in [
             ("FOR 2\ndat 0", 1, "ROF"), ("dat 0\nrof", 2, "ROF"),

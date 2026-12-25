@@ -107,12 +107,16 @@ public struct BattleCommands: Commands {
                 Divider()
                 Button(session.isRunning ? "Pause" : "Run") { session.toggleRun() }
                     .keyboardShortcut("p")
+                    .disabled(session.engine == nil || session.phase == .ended)
                 Button("Step") { session.stepOnce() }
                     .keyboardShortcut(".", modifiers: .command)
+                    .disabled(!session.canStep)
                 Button("Step Cycle") { session.stepCycle() }
                     .keyboardShortcut(".", modifiers: [.command, .shift])
+                    .disabled(!session.canStep)
                 Button("Run to End") { session.runToEnd() }
                     .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(session.engine == nil || session.phase == .ended)
             }
             .disabled(lesson != nil)
             Button("Step Back") {
@@ -144,6 +148,7 @@ public struct BattleCommands: Commands {
                     .keyboardShortcut("[", modifiers: [.command, .shift])
                 Divider()
                 Button("Clear All Watchpoints") { session.clearWatchpoints() }
+                    .disabled(session.watchedCells.isEmpty)
                 Divider()
                 Button("Assembled View") { session.showAssembledView.toggle() }
                     .keyboardShortcut("a", modifiers: [.command, .option])

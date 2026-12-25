@@ -65,7 +65,7 @@ public enum Loader {
         _ warriors: [AssembledWarrior], config: BattleConfig, seed: UInt64,
         mode: PlacementMode = .random, pins: [Int?]? = nil
     ) throws -> [LoadedWarrior] {
-        if let pins { precondition(pins.count == warriors.count) }
+        if let pins, pins.count != warriors.count { throw PlacementError.wrongAddressCount }
         var rng = SplitMix64(seed: seed)
         var addresses: [Int?] = pins.map { $0.map { $0.map(config.norm) } }
             ?? Array(repeating: nil, count: warriors.count)
@@ -110,7 +110,12 @@ public enum Loader {
     }
 
     public static func circularDistance(_ a: Int, _ b: Int, coreSize: Int) -> Int {
-        let d = abs(a - b) % coreSize
+        // Reduce first so subtracting opposite signed extremes cannot overflow.
+        func wrapped(_ value: Int) -> Int {
+            let remainder = value % coreSize
+            return remainder < 0 ? remainder + coreSize : remainder
+        }
+        let d = abs(wrapped(a) - wrapped(b))
         return min(d, coreSize - d)
     }
 }

@@ -89,7 +89,7 @@ public struct TransportBar: View {
             }
             .disabled(!session.canStep)
             .accessibilityLabel("Step one cycle")
-            .help("Step one cycle — every warrior executes once (>)")
+            .help("Finish this cycle or stop at a pause condition (>)")
 
             Button {
                 session.runToEnd()
@@ -151,9 +151,7 @@ public struct TransportBar: View {
             Menu("Pause conditions", systemImage: "flag") {
                 Toggle("Pause on elimination", isOn: $session.pauseOnElimination)
                 Toggle("Detect stasis (provable ties)", isOn: $session.detectStasis)
-                Button("Clear \(session.watchedCells.count) watchpoint(s)") {
-                    for address in session.watchedCells { session.toggleWatch(address) }
-                }
+                Button("Clear \(session.watchedCells.count) watchpoint(s)") { session.clearWatchpoints() }
                 .disabled(session.watchedCells.isEmpty)
             }
             .labelStyle(.iconOnly)
@@ -178,9 +176,11 @@ public struct TransportBar: View {
 
     private var pauseSummary: String {
         let count = session.armedWatchCells.count
-        let watches = count == 1 ? "1 armed watchpoint" : "\(count) armed watchpoints"
-        if let cycle = session.pauseAtCycle { return "\(watches). Pause at cycle \(cycle)" }
-        return watches
+        var conditions = [count == 1 ? "1 armed watchpoint" : "\(count) armed watchpoints"]
+        if session.pauseOnElimination { conditions.append("Pause on elimination") }
+        if session.detectStasis { conditions.append("Detect stasis") }
+        if let cycle = session.pauseAtCycle { conditions.append("Pause at cycle \(cycle)") }
+        return conditions.joined(separator: ". ")
     }
 
     private var speedBinding: Binding<Double> {

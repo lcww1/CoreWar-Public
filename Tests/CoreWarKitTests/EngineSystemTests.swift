@@ -156,4 +156,43 @@ import Testing
         let loaded = try Loader.place(warriors, config: config, addresses: [0, -1, 801])
         #expect(loaded.map(\.loadAddress) == [0, 799, 1])
     }
+
+    @Test func invalidPinCountAndExtremeAddresses() throws {
+        let warriors = try threeImps(.standard)
+        #expect(throws: PlacementError.wrongAddressCount) {
+            try Loader.place(warriors, config: .standard, seed: 1, pins: [0, nil])
+        }
+        #expect(Loader.circularDistance(Int.min, Int.max, coreSize: 8) == 1)
+        #expect(Loader.circularDistance(0, Int.min, coreSize: 8) == 0)
+        #expect(Loader.circularDistance(-1, 1, coreSize: Int.max) == 2)
+    }
+
+    @Test func handBuiltWarriorsAndPSpaceRespectCoreBounds() throws {
+        var config = BattleConfig(coreSize: 80, pspaceEnabled: true, pspaceSizeOverride: 0)
+        let code = [
+            Instruction.background,
+            Instruction(.ldp, .ab, .immediate, -1, .direct, 1),
+            Instruction(.stp, .ab, .immediate, Int.min, .immediate, Int.max)
+        ]
+        let warrior = LoadedWarrior(id: 0, code: code, orgOffset: 1, loadAddress: Int.max)
+        let fresh = Engine(config: config, warriors: [warrior])
+        #expect(fresh.pspaces == [[79, 0, 0, 0, 0]])
+        config.pspaceSizeOverride = -1
+        #expect(config.pspaceSize == 5)
+        config.pspaceSizeOverride = 2
+        var engine = Engine(config: config, warriors: [warrior], pspaces: [[80, -1, 123]])
+        #expect(engine.pspaces == [[0, 79]])
+        let pc = config.norm(config.norm(Int.max) + 1)
+        #expect(engine.queues[0].front == pc)
+        #expect(engine.core[pc].aValue == 79)
+        #expect(engine.core[pc + 1].bValue == config.norm(Int.max))
+        let original = engine
+        let read = try stepRequired(&engine)
+        #expect(engine.core[pc + 1].bValue == 79)
+        let write = try stepRequired(&engine)
+        #expect(engine.pspaces == [[0, config.norm(Int.min)]])
+        engine.unstep(write)
+        engine.unstep(read)
+        #expect(engine == original)
+    }
 }

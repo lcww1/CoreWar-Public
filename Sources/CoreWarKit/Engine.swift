@@ -36,13 +36,16 @@ public struct Engine: Equatable, Sendable {
         self.warriors = warriors
         core = Array(repeating: .background, count: config.coreSize)
         for w in warriors {
+            let base = config.norm(w.loadAddress)
             for (i, inst) in w.code.enumerated() {
-                core[config.norm(w.loadAddress + i)] = inst
+                core[config.norm(base + i)] = Self.normalized(inst, for: config)
             }
         }
         queues = warriors.map { w in
             var q = ProcessQueue(capacity: config.maxProcesses)
-            _ = q.pushBack(config.norm(w.loadAddress + w.orgOffset))
+            let base = config.norm(w.loadAddress)
+            let start = config.norm(w.orgOffset)
+            _ = q.pushBack(config.norm(base + start))
             return q
         }
         if let initialPspaces {
@@ -51,6 +54,11 @@ public struct Engine: Equatable, Sendable {
                 var p = p
                 if p.count < config.pspaceSize {
                     p.append(contentsOf: Array(repeating: 0, count: config.pspaceSize - p.count))
+                } else if p.count > config.pspaceSize {
+                    p.removeLast(p.count - config.pspaceSize)
+                }
+                for i in p.indices where !(0..<config.coreSize).contains(p[i]) {
+                    p[i] = config.norm(p[i])
                 }
                 return p
             }
@@ -356,10 +364,16 @@ public struct Engine: Equatable, Sendable {
     /// The caller (recorder) is responsible for treating this as a branch
     /// point in any recorded history.
     public mutating func poke(address: Int, instruction: Instruction) {
+        core[config.norm(address)] = Self.normalized(instruction, for: config)
+    }
+
+    // The public API also accepts hand-built warriors. Enforce the same
+    // field invariant for those cells as for assembled and edited code.
+    private static func normalized(_ instruction: Instruction, for config: BattleConfig) -> Instruction {
         var normalized = instruction
         normalized.aValue = config.norm(normalized.aValue)
         normalized.bValue = config.norm(normalized.bValue)
-        core[config.norm(address)] = normalized
+        return normalized
     }
 
     // MARK: - Operand evaluation

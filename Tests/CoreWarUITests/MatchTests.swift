@@ -100,6 +100,48 @@ func finishedMatch(_ session: BattleSession) async throws -> MatchState {
         #expect(session.engine?.outcome == recorded.outcome)
     }
 
+    @Test func replayRevalidatesCurrentBuffersUnderRestoredRules() async throws {
+        let s = session()
+        s.slots[0].source = ";assert CORESIZE == 800\nJMP 0"
+        s.slots[1].source = "DAT 0,0"
+        s.matchRounds = 2
+        let previous = try await finishedMatch(s)
+        s.applyPreset(.nano)
+        try #require(!s.slots[0].diagnostics.isEmpty)
+        s.slots[1].source = ";assert CORESIZE == 80\nJMP 0"
+        s.replayRound(previous.results[1])
+        #expect(s.slots[0].diagnostics.isEmpty)
+        #expect(!s.slots[1].diagnostics.isEmpty)
+        #expect(s.slots[1].isEdited)
+        #expect(s.engine?.nextWarrior == 1)
+    }
+
+    @Test func replayRetainsAssemblyContextAcrossNewMatchAndNoOpDrops() async throws {
+        let s = session()
+        s.slots[0].source = "JMP 0"
+        s.slots[1].source = "DAT #0, #ROUNDS"
+        s.matchRounds = 4
+        let first = try await finishedMatch(s)
+        s.replayRound(first.results[1])
+        s.stepOnce()
+        #expect(!s.replayIsFromPreviousMatch)
+        s.moveWarrior(from: 0, before: 1)
+        s.moveWarrior(from: 1, before: 2)
+        #expect(s.position == 1)
+        #expect(s.match?.results.count == 4)
+        s.matchRounds = 1
+        _ = try await finishedMatch(s)
+        #expect(s.replayingRound == 2)
+        #expect(s.replayIsFromPreviousMatch)
+        #expect(s.assembledPreview(for: 1)?.code.first?.bValue == 4)
+        let during = try s.parseInstruction("DAT 0, #ROUNDS").get()
+        #expect(during.bValue == 4)
+        s.reset()
+        #expect(s.replayingRound == nil)
+        let after = try s.parseInstruction("DAT 0, #ROUNDS").get()
+        #expect(after.bValue == 1)
+    }
+
     @Test func startingSlotRotatesWhoMovesFirst() throws {
         let imp = try Assembler.assembleOrThrow(Scenarios.impSource, config: config)
         let loaded = try Loader.place([imp, imp], config: config, addresses: [0, 400])

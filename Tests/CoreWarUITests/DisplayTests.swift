@@ -5,6 +5,91 @@ import Testing
 
 @MainActor
 struct DisplayTests {
+    @Test func pausedGridHasAFiniteAnimationSchedule() throws {
+        let change = 1_234_567.25
+        let frames = CoreGridView.fadeFrames(since: change)
+        try #require(!frames.isEmpty && frames.count < 40)
+        #expect(frames.first?.timeIntervalSinceReferenceDate == change)
+        let end = try #require(frames.last).timeIntervalSinceReferenceDate
+        #expect(end - change >= 1.2 && end - change <= 1.25)
+        #expect(zip(frames, frames.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test func lessonChoicesFitTheMinimumWindow() throws {
+        for dark in [false, true] {
+            for pointer in [false, true] {
+                let lesson = IntroLesson()
+                if pointer {
+                    lesson.predict(4292)
+                    lesson.followPointer()
+                    lesson.predict(3416)
+                }
+                let view = IntroLessonView(lesson: lesson).frame(width: 800, height: 540)
+                let host = NSHostingView(rootView: view)
+                let bounds = NSRect(x: 0, y: 0, width: 800, height: 540)
+                let window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                window.contentView = host
+                defer { window.contentView = nil }
+                host.frame = bounds
+                host.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+                // SwiftUI draws these buttons itself. Measure the full
+                // instructional column, including its bottom padding, to
+                // catch choices or retry hints slipping below the fold.
+                func scrollView(in view: NSView) -> NSScrollView? {
+                    if let scroll = view as? NSScrollView { return scroll }
+                    for child in view.subviews {
+                        if let scroll = scrollView(in: child) { return scroll }
+                    }
+                    return nil
+                }
+                let column = try #require(scrollView(in: host))
+                let size = try #require(column.documentView?.frame.size)
+                #expect(size.height > 300)
+                #expect(size.height <= column.contentSize.height + 1)
+                #expect(size.width <= column.contentSize.width + 1)
+            }
+        }
+    }
+
+    @Test func processChartReplacesItsPlaceholderDuringPlayback() async throws {
+        let session = BattleSession()
+        session.slots[0].source = "SPL 0\nJMP 0"
+        session.slots[1].source = "JMP 0"
+        session.applyPreset(.nano)
+        let frame = NSRect(x: 0, y: 0, width: 300, height: 78)
+        let host = NSHostingView(rootView: ProcessSparkline(session: session)
+            .frame(width: frame.width, height: frame.height))
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        host.frame = frame
+        func hasWarriorInk() throws -> Bool {
+            host.layoutSubtreeIfNeeded()
+            let image = try #require(host.bitmapImageRepForCachingDisplay(in: frame))
+            host.cacheDisplay(in: frame, to: image)
+            // The empty message and board are neutral. A plotted line
+            // contains many saturated pixels, even with dashed strokes.
+            var hits = 0
+            for x in stride(from: 10, to: image.pixelsWide - 10, by: 4) {
+                for y in 0..<image.pixelsHigh {
+                    guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    if abs(color.redComponent - color.blueComponent) > 0.35 { hits += 1 }
+                    if hits >= 10 { return true }
+                }
+            }
+            return false
+        }
+        window.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(try !hasWarriorInk())
+        for _ in 0..<10 { session.stepCycle() }
+        try #require(session.recorder.procSeries.count > 1)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(try hasWarriorInk())
+    }
+
     /// Layout real native controls without opening windows or touching preferences.
     @Test func editorToolbarFits() throws {
         let session = BattleSession()

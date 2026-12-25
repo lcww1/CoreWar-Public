@@ -14,7 +14,7 @@ This app is a laboratory for learning Core War by doing: write warriors, watch b
 
 Choose **Help → Dwarf vs Imp — Five-Minute Lesson** or press **⌘⇧I**. You can also start from the sidebar or the first-run hint. The lesson uses a separate practice window. Restart or close it at any time. Your warriors, settings and recording stay in free play.
 
-1. Predict where Imp will write. Use the buttons or press **1**, **2** or **3** from left to right. Retry as often as you like. Press **Return** to continue after a correct prediction.
+1. Predict where Imp will write. In the **Your turn** box, click a cell number or press the key shown beside it (**1**, **2** or **3**). Retry as often as you like. Press **Return** to continue after a correct prediction.
 2. Follow Dwarf’s pointer at 3416. Predict the second bomb, then choose **Show me the deciding move**.
 3. Inspect cell 6908. Replay **Imp’s write**, **Plant** and **Kill** with **1–3**, or use **⌘,** to step back one turn. Choose any nearby cell to see its addressing modes and who last wrote it. Press Escape to dismiss the explanation. Which instruction was there when Imp arrived?
 4. Replace the **4** with **5** in Dwarf’s ADD instruction. Use **⌘R** or **Return** to reload and run. Only the stride changes. The Standard core, Random placement, seed 42 and turn order stay fixed.
@@ -183,7 +183,7 @@ Change just the header to `;redcode-94` and reassemble. The new CMP skips on equ
 | Source | What runs |
 |---|---|
 | `;redcode-94` or no header | ICWS ’94-based instructions and modifiers. Enable P-space for LDP and STP. |
-| `;redcode-88` | Restricted mnemonics and addressing, translated for the same engine. |
+| `;redcode-88` | Restricted mnemonics and addressing. Set the start with `END label`. Strict ’88 rejects `ORG`. |
 | `;redcode-84` | Historical adapter with CMP skipping on inequality, DJZ and JMG. Arithmetic still operates on fields. pMARS has no direct DJZ or JMG opcode. |
 
 EQU accepts a single-line expression or operand. Substitution happens before arithmetic. With `dist EQU 2+3`, the operand `#2*dist` gives 7. Use `dist EQU (2+3)` to get 10. Shared P-space via PIN is unavailable.

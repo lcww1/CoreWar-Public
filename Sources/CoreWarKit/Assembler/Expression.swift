@@ -1,12 +1,13 @@
 /// Redcode operand expressions per engine-spec.md §7:
-/// integers, symbols, `+ - * / %`, unary minus/plus, parentheses — plus
+/// integers, symbols, `+ - * / %`, unary minus/plus/not, parentheses — plus
 /// comparison (`== != < > <= >=`) and logical (`&& ||`) operators yielding
-/// 0/1, chiefly for `;assert` (C-like precedence, matching pMARS).
+/// 0/1, chiefly for `;assert`. pMARS gives all comparisons equal precedence.
 
 indirect enum ExprNode: Hashable, Sendable {
     case number(Int)
     case symbol(String)
     case negate(ExprNode)
+    case logicalNot(ExprNode)
     case add(ExprNode, ExprNode)
     case subtract(ExprNode, ExprNode)
     case multiply(ExprNode, ExprNode)
@@ -71,26 +72,19 @@ struct ExpressionParser {
     }
 
     private mutating func parseLogicalAnd() throws -> ExprNode {
-        var lhs = try parseEquality()
+        var lhs = try parseComparison()
         while match("&&") {
-            lhs = .logicalAnd(lhs, try parseEquality())
+            lhs = .logicalAnd(lhs, try parseComparison())
         }
         return lhs
     }
 
-    private mutating func parseEquality() throws -> ExprNode {
-        var lhs = try parseRelational()
-        while true {
-            if match("==") { lhs = .compare(.equal, lhs, try parseRelational()) }
-            else if match("!=") { lhs = .compare(.notEqual, lhs, try parseRelational()) }
-            else { return lhs }
-        }
-    }
-
-    private mutating func parseRelational() throws -> ExprNode {
+    private mutating func parseComparison() throws -> ExprNode {
         var lhs = try parseAdditive()
         while true {
-            if match("<=") { lhs = .compare(.lessOrEqual, lhs, try parseAdditive()) }
+            if match("==") { lhs = .compare(.equal, lhs, try parseAdditive()) }
+            else if match("!=") { lhs = .compare(.notEqual, lhs, try parseAdditive()) }
+            else if match("<=") { lhs = .compare(.lessOrEqual, lhs, try parseAdditive()) }
             else if match(">=") { lhs = .compare(.greaterOrEqual, lhs, try parseAdditive()) }
             else if match("<") { lhs = .compare(.less, lhs, try parseAdditive()) }
             else if match(">") { lhs = .compare(.greater, lhs, try parseAdditive()) }
@@ -153,6 +147,9 @@ struct ExpressionParser {
         case "-":
             pos += 1
             return .negate(try parseUnary())
+        case "!":
+            pos += 1
+            return .logicalNot(try parseUnary())
         case "+":
             pos += 1
             return try parseUnary()
@@ -201,8 +198,8 @@ struct ExpressionParser {
 
 /// Symbol environment for expression evaluation.
 /// Resolution order: EQU → label → predefined (engine-spec §7).
-/// Labels in operand context resolve relative to the current instruction;
-/// in ORG/;assert context they resolve to absolute offsets.
+/// Labels resolve relative to the current instruction except for ORG and END,
+/// which use absolute offsets into the assembled warrior.
 struct EvalContext {
     let labels: [String: Int]      // label → absolute instruction offset
     let equs: [String: String]
@@ -228,6 +225,9 @@ func expandedExpression(_ source: String, ctx: EvalContext) throws -> String {
     func append(_ raw: String, depth: Int) throws {
         guard depth < 64, raw.utf8.count <= budget else {
             throw ExpressionError(message: "expression too complex or circular EQU definition")
+        }
+        guard raw.utf8.count <= ctx.work.remaining else {
+            throw ExpressionError(message: "expression expansion limit exceeded")
         }
         let text = Repetition.substitute(raw, counters: ctx.counters)
         let cost = max(raw.utf8.count, text.utf8.count)
@@ -291,6 +291,8 @@ func evaluateExpanded(_ source: String, _ ctx: EvalContext) throws -> Int {
             throw ExpressionError(message: "undefined symbol '\(name)'")
         case .negate(let inner):
             return try checked(0.subtractingReportingOverflow(value(inner)))
+        case .logicalNot(let inner):
+            return try value(inner) == 0 ? 1 : 0
         case .add(let l, let r):
             return try checked(value(l).addingReportingOverflow(value(r)))
         case .subtract(let l, let r):
@@ -319,11 +321,15 @@ func evaluateExpanded(_ source: String, _ ctx: EvalContext) throws -> Int {
             }
             return result ? 1 : 0
         case .logicalAnd(let l, let r):
-            guard try value(l) != 0 else { return 0 }
-            return try value(r) != 0 ? 1 : 0
+            // pMARS evaluates both operands even if the first determines
+            // the result. Preserve diagnostics in the right-hand side.
+            let lhs = try value(l)
+            let rhs = try value(r)
+            return lhs != 0 && rhs != 0 ? 1 : 0
         case .logicalOr(let l, let r):
-            if try value(l) != 0 { return 1 }
-            return try value(r) != 0 ? 1 : 0
+            let lhs = try value(l)
+            let rhs = try value(r)
+            return lhs != 0 || rhs != 0 ? 1 : 0
         }
     }
     return try visit(root, depth: 0)

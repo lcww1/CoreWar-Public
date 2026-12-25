@@ -307,6 +307,15 @@ import Testing
         #expect(Assembler.assemble(body, config: testConfig).warrior != nil)
     }
 
+    @Test func strict88StartUsesEndInsteadOfOrg() throws {
+        let body = "dat #0\nstart jmp 0"
+        let invalid = assemble88("org start\n" + body)
+        #expect(invalid.errors.contains { $0.line == 1 && $0.message.contains("END") })
+        let valid = assemble88("for 0\norg 0\nrof\n" + body + "\nend start")
+        #expect(valid.warrior?.orgOffset == 1)
+        #expect(try assembleWarrior("org start\n" + body).orgOffset == 1)
+    }
+
     @Test func explicitDialectOverridesHeader() {
         let body = "MOV.I $0, $1"
         #expect(Assembler.assemble(

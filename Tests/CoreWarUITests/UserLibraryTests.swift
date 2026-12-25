@@ -28,6 +28,22 @@ import Foundation
         return session
     }
 
+    @Test func saveConfirmationFollowsTheSavedBuffer() throws {
+        let folder = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = freshSession(folder: folder)
+        let entry = try session.saveToLibrary(slot: 0)
+        #expect(session.savedFilename(for: 0) == entry.id)
+        #expect(session.savedFilename(for: 1) == nil)
+        session.slots[0].source += "; edited"
+        #expect(session.savedFilename(for: 0) == nil)
+        let copy = try session.saveToLibrary(slot: 0, asCopy: true)
+        #expect(copy.id != entry.id)
+        #expect(session.savedFilename(for: 0) == copy.id)
+        session.loadSource("jmp 0", intoSlot: 0)
+        #expect(session.savedFilename(for: 0) == nil)
+    }
+
     // MARK: - Pure library
 
     @Test func saveCreatesFileNamedAfterWarrior() throws {
@@ -115,6 +131,46 @@ import Foundation
         library.trash(entry)
         #expect(library.entries.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: entry.url.path))
+    }
+
+    @Test func replacementDuringSaveKeepsBothWarriors() throws {
+        let folder = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = UserLibrary(folder: folder)
+        let original = try library.save(source: ";name Existing\nJMP 0")
+        let expected = try Data(contentsOf: original.url)
+        // Another writer saves after the baseline check but before replacement.
+        try Data("JMP 1".utf8).write(to: original.url, options: .atomic)
+        try library.replace(Data("JMP 2".utf8), at: original.url, expecting: expected)
+        library.refresh()
+        #expect(try Data(contentsOf: original.url) == Data("JMP 2".utf8))
+        #expect(Set(library.entries.map(\.source)) == ["JMP 1", "JMP 2"])
+        let conflict = try #require(library.entries.first { $0.source == "JMP 1" })
+        #expect(library.lastError?.contains(conflict.id) == true)
+        try library.save(source: "JMP 2", to: original.url)
+        #expect(library.lastError == nil)
+    }
+
+    @Test func trashRefusesAReplacementSinceTheLastRefresh() throws {
+        let folder = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = UserLibrary(folder: folder)
+        let original = try library.save(source: ";name Existing\nJMP 0")
+        try Data("JMP 1".utf8).write(to: original.url, options: .atomic)
+        library.trash(original)
+        #expect(library.lastError != nil)
+        #expect(library.entries.first?.source == "JMP 1")
+        #expect(try Data(contentsOf: original.url) == Data("JMP 1".utf8))
+    }
+
+    @Test func cannotSaveInvisibleBinaryTextOverAReadableWarrior() throws {
+        let folder = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = UserLibrary(folder: folder)
+        let original = try library.save(source: ";name Existing\nJMP 0")
+        #expect(throws: (any Error).self) { try library.save(source: "JMP 0\0", to: original.url) }
+        #expect(try Data(contentsOf: original.url) == Data(original.source.utf8))
+        #expect(library.entries.map(\.id) == [original.id])
     }
 
     @Test func refreshListsExternalFilesAndSkipsJunk() throws {

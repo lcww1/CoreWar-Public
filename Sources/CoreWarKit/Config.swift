@@ -13,7 +13,9 @@ public struct BattleConfig: Hashable, Sendable {
     public var pspaceSizeOverride: Int?
 
     public var pspaceSize: Int {
-        pspaceSizeOverride ?? max(1, coreSize / 16)
+        // Cell zero is required even when P-space opcodes are disabled.
+        if let size = pspaceSizeOverride, size > 0 { return size }
+        return max(1, coreSize / 16)
     }
 
     public init(

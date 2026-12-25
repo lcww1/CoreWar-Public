@@ -102,7 +102,9 @@ import CoreWarKit
         for (org, end, expected) in [
             ("ORG ok", "END", 1), ("ORG ok", "END 0", 1),
             ("ORG ok", "END 2", 1), ("ORG 0", "END 2", 2),
-            ("", "END ok", 1), ("ORG 1\nORG 0", "END 2", 2)
+            ("", "END ok", 1), ("ORG 1\nORG 0", "END 2", 2),
+            ("ORG CORESIZE+1", "END", 1), ("ORG CORESIZE", "END 2", 2),
+            ("", "END 1-CORESIZE", 1)
         ] {
             let result = Assembler.assemble("\(org)\n\(program)\n\(end)", config: .standard)
             let warrior = try #require(result.warrior)
@@ -110,6 +112,8 @@ import CoreWarKit
         }
         let bad = Assembler.assemble("ORG ok\n\(program)\nEND unknown", config: .standard)
         #expect(bad.errors.contains { $0.line == 5 && $0.message.contains("undefined") })
+        let outside = Assembler.assemble("ORG -1\n\(program)\nEND", config: .standard)
+        #expect(outside.errors.contains { $0.line == 1 && $0.message.contains("outside") })
     }
 
     @Test func groupedAssertionsParse() {

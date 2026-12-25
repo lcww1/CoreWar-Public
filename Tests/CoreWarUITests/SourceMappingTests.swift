@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import AppKit
 @testable import CoreWarUI
 @testable import CoreWarKit
 
@@ -37,6 +38,47 @@ import Foundation
     }
 
     // MARK: - Lookups
+
+    @Test func sourceRangesAndCaretAgreeWithAssemblerAcrossLineEndings() throws {
+        let breaks = ["\r\n", "\r", "\n", "\u{000b}", "\u{000c}", "\u{0085}", "\u{2028}", "\u{2029}"]
+        for separator in breaks {
+            let source = [";name 💫", "", "JMP 0", "DAT 1, 2", ""].joined(separator: separator)
+            let assembled = try Assembler.assembleOrThrow(source, config: .standard)
+            #expect(assembled.sourceLines == [3, 4])
+            let string = source as NSString
+            let dat = string.range(of: "DAT 1, 2")
+            #expect(RedcodeHighlighter.lineRange(4, in: string) == dat)
+            #expect(RedcodeHighlighter.lineNumber(at: dat.location, in: string) == 4)
+            #expect(RedcodeHighlighter.lineNumber(at: string.length, in: string) == 5)
+            let editor = NSTextView(frame: .zero)
+            editor.string = source
+            RedcodeHighlighter.highlight(editor, errorLines: [4])
+            let storage = try #require(editor.textStorage)
+            #expect(storage.attribute(.underlineStyle, at: dat.location, effectiveRange: nil) != nil)
+            #expect(storage.attribute(.underlineStyle, at: 0, effectiveRange: nil) == nil)
+        }
+    }
+
+    @Test func validBuffersCanBePreviewedEvenIfTheRosterDidNotLoad() throws {
+        let s = wrappedSession()
+        s.slots[1].source = "NOT REDCODE"
+        s.loadBattle()
+        #expect(s.engine == nil)
+        #expect(s.assembledPreview(for: 0)?.code.count == 4)
+        #expect(s.assembledPreview(for: 1) == nil)
+        s.slots[1].source = "MOV #WARRIORS, 1"
+        #expect(s.assembledPreview(for: 1)?.code.first?.aValue == 2)
+        #expect(!s.sourceMappingIsCurrent(1))
+    }
+
+    @Test func changesInUnicodeRepresentationInvalidateLoadedSource() {
+        let session = wrappedSession()
+        session.slots[0].source = ";name Caf\u{e9}\nJMP 0"
+        session.loadBattle()
+        session.slots[0].source = ";name Cafe\u{301}\nJMP 0"
+        #expect(session.slots[0].isEdited)
+        #expect(!session.sourceMappingIsCurrent(0))
+    }
 
     @Test func codeOriginIsWrapSafe() {
         let session = wrappedSession()
@@ -116,6 +158,20 @@ import Foundation
         #expect(session.cursorGlowAddress == nil)
         session.sourceCursorLine = 99  // beyond the buffer
         #expect(session.cursorGlowAddress == nil)
+    }
+
+    @Test func repeatedSourceLinePrefersInspectedCopyAndSkipsOverlaps() {
+        let session = wrappedSession()
+        session.slots[0].source = "FOR 3\nDAT 0, 0\nROF"
+        session.slots[1].pinnedAddress = 798 // overlays the first generated cell
+        session.loadBattle()
+        session.sourceCursorLine = 2
+        #expect(session.cursorGlowAddress == 799)
+        session.sourceCursorLine = 1
+        session.inspectCell(0)
+        session.revealSource(of: 0)
+        #expect(session.sourceCursorLine == 2)
+        #expect(session.cursorGlowAddress == 0)
     }
 
     @Test func cursorGlowRespectsEveryGate() {

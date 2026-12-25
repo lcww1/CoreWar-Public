@@ -116,18 +116,29 @@ public final class WorkspaceStore {
         saveError = nil
         activeFileURL = fileURL
         baseline = nil
+        let recovery = fileURL.deletingPathExtension().appendingPathExtension("recovery.json")
         do {
-            lastSaved = try read(fileURL)
+            if let primary = try read(fileURL) {
+                lastSaved = primary
+                return primary
+            }
         } catch {
-            let recovery = fileURL.deletingPathExtension().appendingPathExtension("recovery.json")
             activeFileURL = recovery
             lastError = "\(error.localizedDescription) Original preserved. Using \(recovery.lastPathComponent)."
-            do {
-                lastSaved = try read(recovery)
-            } catch {
-                activeFileURL = nil
-                lastError = "Workspace and recovery file could not be opened. Autosave is off. Save warriors to the Library."
+        }
+        // A user may have moved the damaged original aside since the last launch.
+        // Start fresh only if both files are absent.
+        do {
+            if let recovered = try read(recovery) {
+                lastSaved = recovered
+                activeFileURL = recovery
+                if lastError == nil {
+                    lastError = "\(fileURL.lastPathComponent) is missing. Using \(recovery.lastPathComponent)."
+                }
             }
+        } catch {
+            activeFileURL = nil
+            lastError = "Workspace and recovery file could not be opened. Autosave is off. Save warriors to the Library."
         }
         return lastSaved
     }
@@ -151,12 +162,8 @@ public final class WorkspaceStore {
 
     private static func readBytes(at url: URL) throws -> Data? {
         do {
-            var file = url
-            file.removeAllCachedResourceValues()
-            let info = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            guard info.isRegularFile == true, info.isSymbolicLink == false else { throw ReadError.invalid }
-            return try Data(contentsOf: file)
-        } catch CocoaError.fileReadNoSuchFile {
+            return try RedcodeSelection.read(url)
+        } catch let error as POSIXError where error.code == .ENOENT {
             return nil
         }
     }

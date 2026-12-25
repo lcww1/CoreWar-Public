@@ -287,6 +287,7 @@ private struct WarriorInspector: View {
                     }
                     LabeledContent("Pin load address") {
                         TextField("auto", text: pinBinding(slot.id))
+                            .accessibilityLabel("Pin load address for W\(slot.id + 1) \(slot.displayName)")
                             .textFieldStyle(.roundedBorder)
                             .font(.caption.monospacedDigit())
                             .multilineTextAlignment(.trailing)
@@ -355,14 +356,19 @@ private struct ProcessKey: View {
     }
 }
 
-private struct ProcessSparkline: View {
+struct ProcessSparkline: View {
     let session: BattleSession
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        // Capture values in the view body. A Canvas that reads a mutable
+        // recorder only inside its drawing closure can keep the initial
+        // placeholder even after the first sample arrives.
+        let cycle = session.viewedCycle
+        let series = session.recorder.procSeries
+        let warriors = session.slots.indices
         Canvas { context, size in
-            let series = session.recorder.procSeries
             guard series.count > 1 else {
                 context.draw(
                     Text("process counts appear as the fight runs")
@@ -372,7 +378,7 @@ private struct ProcessSparkline: View {
             }
             let maxCycle = max(1, series.last!.cycle)
             let maxCount = max(1, series.flatMap(\.counts).max() ?? 1)
-            for warrior in session.slots.indices {
+            for warrior in warriors {
                 var path = Path()
                 for (index, sample) in series.enumerated() {
                     let x = size.width * CGFloat(sample.cycle) / CGFloat(maxCycle)
@@ -386,14 +392,31 @@ private struct ProcessSparkline: View {
                                                   dash: differentiate ? Palette.processDash(warrior) : []))
             }
             // Viewed-cycle cursor.
-            let cursorX = size.width * CGFloat(min(session.viewedCycle, maxCycle)) / CGFloat(maxCycle)
+            let cursorX = size.width * CGFloat(min(cycle, maxCycle)) / CGFloat(maxCycle)
             var cursor = Path()
             cursor.move(to: CGPoint(x: cursorX, y: 0))
             cursor.addLine(to: CGPoint(x: cursorX, y: size.height))
             context.stroke(cursor, with: .color(.white.opacity(0.85)), lineWidth: 1)
         }
         .background(Palette.coreBackground, in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityRepresentation {
+            Text(verbatim: session.processHistorySummary)
+        }
         .help("Process count per warrior over the round; the cursor marks the viewed cycle")
+    }
+}
+
+extension BattleSession {
+    var processHistorySummary: String {
+        guard let engine else { return "No process history" }
+        let samples = recorder.procSeries
+        var parts = ["Processes at cycle \(viewedCycle)"]
+        for id in engine.queues.indices {
+            let count = engine.queues[id].count
+            let peak = samples.lazy.map { $0.counts[id] }.max() ?? count
+            parts.append("W\(id + 1), \(count) live, sampled peak \(peak)")
+        }
+        return parts.joined(separator: ". ")
     }
 }
 

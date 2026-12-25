@@ -14,16 +14,37 @@ extension FocusedValues {
 
 public struct IntroLessonView: View {
     public static let windowID = "intro-lesson"
-    @State private var lesson: IntroLesson
-    @Environment(\.dismissWindow) private var dismissWindow
-    @AccessibilityFocusState private var readingTitle: Bool
-    @FocusState private var editing: Bool
+    @State private var lesson: IntroLesson?
 
-    public init() { self.init(lesson: IntroLesson()) }
+    public init() {}
 
     init(lesson: IntroLesson) {
         _lesson = State(initialValue: lesson)
     }
+
+    public var body: some View {
+        // SwiftUI can keep a window alive while it is closed. Release the
+        // lesson and its entire view tree, including any in-flight recording.
+        ZStack {
+            if let lesson { LessonContent(lesson: lesson) }
+        }
+        .frame(minWidth: 800, minHeight: 540)
+        .onAppear {
+            if lesson == nil { lesson = IntroLesson() }
+        }
+        .onDisappear {
+            lesson?.session.pause()
+            lesson = nil
+        }
+    }
+}
+
+private struct LessonContent: View {
+    let lesson: IntroLesson
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dismissWindow) private var dismissWindow
+    @AccessibilityFocusState private var readingTitle: Bool
+    @FocusState private var editing: Bool
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -42,7 +63,7 @@ public struct IntroLessonView: View {
             Divider()
             HStack(spacing: 0) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 14) {
                         progress
                         Text(lesson.page.title)
                             .font(.title.bold())
@@ -80,9 +101,7 @@ public struct IntroLessonView: View {
                 LessonBoard(session: lesson.session)
             }
         }
-        .frame(minWidth: 800, minHeight: 540)
         .focusedSceneValue(\.introLesson, lesson)
-        .onDisappear { lesson.restart() }
     }
 
     private var progress: some View {
@@ -102,10 +121,9 @@ public struct IntroLessonView: View {
     }
 
     @ViewBuilder private var copyPage: some View {
-        Text("Two programs share 8,000 cells arranged in a ring. Each cycle, Dwarf goes first and Imp goes second. Imp starts with one instruction at cell 4291.")
+        Text("Dwarf and Imp share a ring of 8,000 cells. Dwarf moves first. Imp starts at cell 4291 with one instruction.")
         snippet(Instruction(.mov, .i, .direct, 0, .direct, 1), meaning: "Copy this whole instruction one cell ahead.")
-        Text("Where will Imp write on its first turn?").font(.headline)
-        predictions
+        predictions("Where will Imp write on its first turn?")
         if lesson.answered {
             Button("Follow Dwarf’s pointer") { lesson.followPointer() }
                 .buttonStyle(.borderedProminent)
@@ -117,11 +135,10 @@ public struct IntroLessonView: View {
     }
 
     @ViewBuilder private var pointerPage: some View {
-        Text("A DAT instruction kills any process that runs it. Dwarf uses its own DAT as both a bomb and a pointer.")
-        snippet(Instruction(.mov, .i, .direct, 2, .bIndirect, 2), meaning: "Read the second number in cell 3416. Add it to 3416 to find the target.")
-        Text("The first value was 4, so the bomb landed at 3420. Each loop adds 4 to the pointer.")
-        Text("Where will the next bomb land?").font(.headline)
-        predictions
+        Text("A process stops if it runs DAT. Dwarf uses DAT as both a bomb and a pointer.")
+        snippet(Instruction(.mov, .i, .direct, 2, .bIndirect, 2), meaning: "Add the second number in cell 3416 to 3416 to find the target.")
+        Text("The first bomb landed at 3416 + 4 = 3420. Each loop adds another 4.")
+        predictions("Where will the next bomb land?")
         if lesson.answered {
             Button("Show me the deciding move") { Task { await lesson.runOriginal() } }
                 .buttonStyle(.borderedProminent)
@@ -129,35 +146,58 @@ public struct IntroLessonView: View {
         }
     }
 
-    private var predictions: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func predictions(_ question: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             if !lesson.answered {
-                HStack {
+                VStack(alignment: .leading, spacing: 5) {
+                    Label(lesson.choice == nil ? "Your turn" : "Try again", systemImage: "cursorarrow.click")
+                        .font(.title3.bold())
+                    Text(question).font(.headline)
+                    Text(lesson.predictionFeedback ?? "Click an answer or press 1, 2 or 3.")
+                }
+                .accessibilityElement(children: .combine)
+
+                HStack(spacing: 8) {
                     ForEach(Array(lesson.answers.enumerated()), id: \.element) { index, address in
+                        let key = String(index + 1)
                         Button {
                             lesson.predict(address)
                             if let feedback = lesson.predictionFeedback {
                                 announceFeedback(feedback + (lesson.answered ? " Press Return to continue." : ""))
                             }
                         } label: {
-                            Text(String(address)).font(.body.monospacedDigit()).frame(maxWidth: .infinity)
+                            HStack(spacing: 6) {
+                                Text(key)
+                                    .font(.caption.bold())
+                                    .frame(width: 17, height: 19)
+                                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder())
+                                Text(String(address)).font(.title3.monospacedDigit().weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 32)
+                            .contentShape(Rectangle())
                         }
-                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [])
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
                         .accessibilityLabel("Predict cell \(address)")
-                        .help("Press \(index + 1) to predict \(address)")
+                        .accessibilityHint("Press \(key) to choose this cell.")
+                        .help("Press \(key) to predict \(address)")
                     }
                 }
-                .controlSize(.large)
-                Text("Press 1, 2 or 3 to choose.").font(.caption).foregroundStyle(.secondary)
-            }
-            if let feedback = lesson.predictionFeedback {
-                Label(feedback,
-                      systemImage: lesson.answered ? "checkmark.circle.fill" : "arrow.uturn.backward.circle")
+            } else if let feedback = lesson.predictionFeedback {
+                Label(feedback, systemImage: "checkmark.circle.fill")
                     .accessibilityRepresentation {
                         Text(feedback)
-                            .accessibilityHint(lesson.answered ? "Press Return to continue." : "Try another prediction.")
+                            .accessibilityHint("Press Return to continue.")
                     }
             }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(contrast == .increased ? Color.primary : Color.accentColor, lineWidth: 2)
+                .allowsHitTesting(false)
         }
     }
 
@@ -292,7 +332,7 @@ public struct IntroLessonView: View {
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
     }
 
-    private func close() { dismissWindow(id: Self.windowID) }
+    private func close() { dismissWindow(id: IntroLessonView.windowID) }
 }
 
 private extension IntroLesson.Moment {

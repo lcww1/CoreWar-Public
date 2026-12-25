@@ -43,8 +43,20 @@ private actor MatchWorker {
     func next() throws -> MatchRoundResult { try runner.nextRound() }
 }
 
+/// The sandbox can keep showing a round after another match replaces the
+/// scoreboard. Keep that round's assembly context until the next load.
+struct MatchReplay {
+    let matchID: UUID
+    let round: Int
+    let rounds: Int
+}
+
 extension BattleSession {
     public var isMatchRunning: Bool { match?.isRunning == true }
+    var replayIsFromPreviousMatch: Bool {
+        guard let replay else { return false }
+        return replay.matchID != match?.id
+    }
 
     public func runMatch() {
         guard !isMatchRunning else { return }
@@ -112,6 +124,7 @@ extension BattleSession {
         cancelRun()
         loadError = nil
         separationWarning = nil
+        editorReveal = nil
         postMortem = nil
         config = result.config
         placementMode = match.placementMode
@@ -121,8 +134,12 @@ extension BattleSession {
             slots[index].assembled = warrior
             slots[index].loadedSource = match.sources[index]
         }
+        // Current buffers may differ from the frozen code, and the previous
+        // sandbox may have used different rules. Keep one-round diagnostics
+        // consistent with the next Reset.
+        validateBuffers()
         installBattle(loaded: result.warriors, pspaces: result.pspacesBefore,
                       startingSlot: result.startingSlot)
-        replayingRound = result.id + 1
+        replay = MatchReplay(matchID: match.id, round: result.id + 1, rounds: match.totalRounds)
     }
 }

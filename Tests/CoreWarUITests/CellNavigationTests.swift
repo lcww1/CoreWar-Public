@@ -4,6 +4,23 @@ import Testing
 
 @MainActor
 struct CellNavigationTests {
+    @Test func processHistoryDescribesTheViewedCycleAndSampledRecording() {
+        let session = BattleSession()
+        #expect(session.processHistorySummary == "No process history")
+        session.slots[0].source = "SPL 0\nJMP 0"
+        session.slots[1].source = "JMP 0"
+        session.applyPreset(.nano)
+        for _ in 0..<10 { session.stepCycle() }
+        let history = session.processHistorySummary
+        #expect(history.contains("Processes at cycle 10"))
+        #expect(history.contains("W2, 1 live, sampled peak 1"))
+        let count = session.engine?.queues[0].count ?? 0
+        #expect(count > 1)
+        session.seek(to: 0)
+        #expect(session.processHistorySummary.contains("Processes at cycle 0"))
+        #expect(session.processHistorySummary.contains("W1, 1 live, sampled peak \(count)"))
+    }
+
     @Test func manualEditsRemainUnownedAcrossReplayUntilWrittenAgain() throws {
         let session = BattleSession()
         session.loadBattle()

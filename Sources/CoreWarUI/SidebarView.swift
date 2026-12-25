@@ -132,7 +132,8 @@ public struct SidebarView: View {
 
             Section("Match") {
                 if let round = session.replayingRound {
-                    Text("Replaying round \(round). Reset loads the current editor buffers.")
+                    let source = session.replayIsFromPreviousMatch ? " from a previous match" : ""
+                    Text("Replaying round \(round)\(source). Reset loads the current editor buffers.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 LabeledContent("Rounds") {

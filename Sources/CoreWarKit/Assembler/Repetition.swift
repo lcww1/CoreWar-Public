@@ -67,6 +67,10 @@ struct Repetition {
         guard !counters.isEmpty else { return text }
         var result = ""
         var rest = text[...]
+        func appendIndex(_ index: Int) {
+            if index < 10 { result.append("0") }
+            result += String(index)
+        }
         while let first = rest.first {
             guard first.isLetter || first == "_" else {
                 result.append(rest.removeFirst())
@@ -74,14 +78,20 @@ struct Repetition {
             }
             let token = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
             rest = rest[token.endIndex...]
-            // A counter named I must not turn MOV.I into MOV.01.
-            if result.last != ".", let index = counters[String(token)] {
-                if result.last == "&", let previous = result.dropLast().last,
-                   previous.isLetter || previous.isNumber || previous == "_" {
-                    result.removeLast()
+            if rest.first == "&", rest.dropFirst().first != "&" {
+                // The base is a literal identifier even if it is itself a
+                // counter name (i&i defines i01, i02, ...). Only an identifier
+                // can start a join, so 1&i remains a malformed expression.
+                result.append(contentsOf: token)
+                while rest.first == "&" {
+                    let suffix = rest.dropFirst().prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+                    guard let index = counters[String(suffix)] else { break }
+                    appendIndex(index)
+                    rest = rest[suffix.endIndex...]
                 }
-                if index < 10 { result.append("0") }
-                result += String(index)
+            } else if result.last != ".", let index = counters[String(token)] {
+                // A counter named I must not turn MOV.I into MOV.01.
+                appendIndex(index)
             } else {
                 result.append(contentsOf: token)
             }

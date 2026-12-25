@@ -8,7 +8,8 @@ import CoreWarUI
 @Suite struct PMARSComparisonTests {
     private static let executable = ProcessInfo.processInfo.environment["PMARS"]
 
-    private func runPMARS(_ arguments: [String], in directory: URL) throws -> String {
+    private func runPMARS(_ arguments: [String], in directory: URL,
+                          expectingRejection: Bool = false) throws -> String {
         let binary = try #require(Self.executable)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
@@ -20,8 +21,34 @@ import CoreWarUI
         try process.run()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
-        try #require(process.terminationStatus == 0, "\(output)")
+        try #require(process.terminationReason == .exit, "\(output)")
+        try #require((process.terminationStatus != 0) == expectingRejection, "\(output)")
         return output
+    }
+
+    @Test(.enabled(if: executable != nil))
+    func assemblyDiagnostics() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("diagnostic.red")
+        for (dialect, statement, accepted) in [
+            ("88", "dat #0\nstart jmp 0\nend start", true),
+            ("88", "org start\ndat #0\nstart jmp 0", false),
+            ("94", "dat 0 && missing", false),
+            ("94", "dat 1 || 1/0", false),
+            ("94", "i for 1\ndat 1&i\nrof", false),
+            ("94", "CURLINE dat 0", false),
+            ("94", "start dat 0\n;assert start==0", false),
+            ("94", "count for 2\nv&count equ count\nrof\ndat v01,v02", false)
+        ] {
+            let source = ";redcode-\(dialect)\n;assert 1\n\(statement)\n"
+            try Data(source.utf8).write(to: file)
+            let arguments = dialect == "88" ? ["-A", "-8", file.path] : ["-A", file.path]
+            _ = try runPMARS(arguments, in: directory, expectingRejection: !accepted)
+            let actual = Assembler.assemble(source, config: .standard, warriorCount: 1)
+            #expect((actual.warrior != nil) == accepted, "\(source)")
+        }
     }
 
     /// A duel can mask an incorrect modifier, expression or starting address.
@@ -57,7 +84,14 @@ import CoreWarUI
             "k01 equ #3\nk02 equ <9\nt equ k&i\ni for 2\nmov t,0\nrof",
             "dat 0\ni\nfor 2\ndat i\nrof\norg CURLINE-1",
             "dat 0\na dat 1\nfor -a\ndat 2\nrof",
-            "x equ i+CURLINE\ni for 3\ndat x\nrof"
+            "x equ i+CURLINE\ni for 3\ndat x\nrof",
+            "count for 2\noffset&count equ count+2\nrof\ncount for 2\ndat offset01,offset02\nrof",
+            "first\nsecond third equ #3\ndat first,second\ndat third",
+            "start dat 2==1<2,1<2==1\n;assert start==-1\nfor 2==1<2\ndat 2==(1<2)\n;assert start==-2\nrof",
+            "org CORESIZE+1\ndat 0\njmp 0",
+            "i for 2\ni&i dat i\nrof\njmp i01",
+            "flag equ !0\nfor flag && !!1\ndat !0+1,!(0+1)\nrof",
+            "org CORESIZE\ndat 0\njmp 0\nend 1-CORESIZE"
         ].map { ";redcode-94\n;assert 1\n" + $0 + "\n" }
         for source in Library.entries.map(\.source) + [precedence] + loops {
             try Data(source.utf8).write(to: file)

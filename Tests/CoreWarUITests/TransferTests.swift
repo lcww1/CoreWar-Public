@@ -77,6 +77,44 @@ import CoreWarKit
         #expect(try Data(contentsOf: original) == Data("JMP 0".utf8))
     }
 
+    @Test func cachedFileInformationCannotAuthoriseFollowingAReplacementLink() throws {
+        defer { clean() }
+        let original = try write("Selected.red", "JMP 0")
+        let other = try write("Other.red", "JMP 1")
+        let manager = FileManager.default
+        let listed = try manager.contentsOfDirectory(
+            at: oldFolder, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        let cached = try #require(listed.first { $0.lastPathComponent == original.lastPathComponent })
+        try manager.removeItem(at: original)
+        try manager.createSymbolicLink(at: original, withDestinationURL: other)
+
+        let selected = try RedcodeSelection.readFiles([cached])
+        #expect(selected.files.isEmpty)
+        #expect(selected.skipped.count == 1)
+        #expect(throws: (any Error).self) { try RedcodeSelection.source(at: cached) }
+        #expect(throws: TransferError.self) { try RedcodeSelection.export("JMP 2", to: cached) }
+        #expect(try Data(contentsOf: other) == Data("JMP 1".utf8))
+        #expect(try manager.destinationOfSymbolicLink(atPath: original.path) == other.path)
+    }
+
+    @Test func longestValidFilenameCanBeImportedBesideAConflictingCopy() throws {
+        defer { clean() }
+        let name = String(repeating: "a", count: 251) + ".red"
+        let original = try write(name, "JMP 1")
+        let library = target().userLibrary
+        try FileManager.default.createDirectory(at: library.folder, withIntermediateDirectories: true)
+        let existing = library.folder.appendingPathComponent(name)
+        try Data("JMP 0".utf8).write(to: existing)
+        let selection = try RedcodeSelection.readFiles([original])
+        let first = try library.importWarriors(selection)
+        let copy = try #require(first.created.first)
+        #expect(copy.lastPathComponent.hasSuffix("-2.red"))
+        #expect(copy.lastPathComponent.utf8.count <= 255)
+        #expect(try Data(contentsOf: existing) == Data("JMP 0".utf8))
+        #expect(try Data(contentsOf: copy) == Data("JMP 1".utf8))
+        #expect(try library.importWarriors(selection).reusedCount == 1)
+    }
+
     @Test func migrationCopiesAndRelinksWithoutOverwritingEitherLibrary() throws {
         defer { clean() }
         let old = legacy()

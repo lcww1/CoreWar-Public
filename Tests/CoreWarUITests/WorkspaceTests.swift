@@ -591,6 +591,29 @@ import Foundation
         #expect(try Data(contentsOf: recovery) == broken)
     }
 
+    @Test func recoveryRemainsActiveAfterMovingAsideABrokenPrimary() throws {
+        let dir = try tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = freshSession(in: dir)
+        let primary = first.workspace.fileURL
+        try Data("broken".utf8).write(to: primary)
+        first.bootstrapWorkspace()
+        let recovery = try #require(first.workspace.activeFileURL)
+        try #require(recovery != primary)
+        first.slots[0].source = ";name Rescue\nJMP 0"
+        first.saveWorkspace()
+        try FileManager.default.moveItem(at: primary, to: dir.appendingPathComponent("broken.json"))
+
+        let second = freshSession(in: dir)
+        second.bootstrapWorkspace()
+        #expect(second.slots[0].source == first.slots[0].source)
+        #expect(second.workspace.activeFileURL == recovery)
+        second.slots[0].source += "\n; another edit"
+        second.saveWorkspace()
+        #expect(!FileManager.default.fileExists(atPath: primary.path))
+        #expect(try WorkspaceStore.decode(Data(contentsOf: recovery)).slots[0].source == second.slots[0].source)
+    }
+
     @Test func oversizedConfigurationIsRejectedBeforeAllocation() throws {
         let dir = try tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

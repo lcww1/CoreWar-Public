@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct TransferError: LocalizedError {
@@ -21,25 +22,39 @@ struct RedcodeSelection: Sendable {
     private static let batchLimit = 32 * fileLimit
     private static let countLimit = 1_000
 
-    static func read(_ url: URL, limit: Int) throws -> Data {
-        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        guard info.isRegularFile == true, info.isSymbolicLink == false else {
-            throw TransferError("Choose a regular file. Links and folders are skipped.")
+    /// A URL from a directory listing can carry stale metadata. Inspect the
+    /// opened file itself and never follow a replacement link or wait on a FIFO.
+    /// Only external imports have a size limit. Local saves must round-trip.
+    static func read(_ url: URL, limit: Int? = nil) throws -> Data {
+        guard url.isFileURL else { throw TransferError("Choose a local file.") }
+        let invalid = TransferError("Choose a regular file. Links and folders are skipped.")
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else {
+            if errno == ELOOP { throw invalid }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        let tooLarge = TransferError("File exceeds the \(limit / 1_048_576) MiB limit.")
-        guard let size = info.fileSize, size <= limit else { throw tooLarge }
-        let handle = try FileHandle(forReadingFrom: url)
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
-        let bytes = try handle.read(upToCount: limit + 1) ?? Data()
-        guard bytes.count <= limit else { throw tooLarge }
-        guard bytes.count == size else { throw TransferError("File changed during import. Try again.") }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              let size = Int(exactly: info.st_size), size >= 0, size < Int.max else { throw invalid }
+        if let limit, size > limit {
+            throw TransferError("File exceeds the \(limit / 1_048_576) MiB limit.")
+        }
+        var bytes = Data()
+        while bytes.count <= size {
+            let count = min(128 * 1024, size + 1 - bytes.count)
+            guard let chunk = try handle.read(upToCount: count), !chunk.isEmpty else { break }
+            bytes.append(chunk)
+        }
+        guard bytes.count == size else { throw TransferError("File changed while reading. Try again.") }
         return bytes
     }
 
     // Foundation's String(contentsOf:encoding:) strips a leading UTF-8
     // byte-order mark. Keep it for byte-exact exports and save comparisons.
     static func source(at url: URL) throws -> String {
-        try decode(Data(contentsOf: url))
+        try decode(read(url))
     }
 
     private static func decode(_ data: Data) throws -> String {
@@ -51,6 +66,8 @@ struct RedcodeSelection: Sendable {
     }
 
     static func folder(_ url: URL) throws -> Self {
+        var url = url
+        url.removeAllCachedResourceValues()
         let info = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard info.isDirectory == true, info.isSymbolicLink == false else {
             throw TransferError("Choose the folder containing the .red files.")
@@ -93,8 +110,13 @@ struct RedcodeSelection: Sendable {
         guard url.isFileURL, url.pathExtension.lowercased() == "red" else {
             throw TransferError("Save with the .red extension.")
         }
-        guard (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true else {
-            throw TransferError("Choose a file instead of a symbolic link.")
+        var info = stat()
+        if lstat(url.path, &info) == 0 {
+            guard (info.st_mode & S_IFMT) == S_IFREG else {
+                throw TransferError("Choose a regular file instead of a link or folder.")
+            }
+        } else if errno != ENOENT {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         try Data(source.utf8).write(to: url, options: .atomic)
     }
@@ -138,10 +160,16 @@ extension UserLibrary {
             for file in selection.files {
                 let key = Self.importKey(file.path)
                 guard result.destinations[key] == nil else { continue }
-                let stem = (file.name as NSString).deletingPathExtension
+                var stem = (file.name as NSString).deletingPathExtension
                 var suffix = 1
                 while true {
-                    let name = suffix == 1 ? file.name : "\(stem)-\(suffix).red"
+                    // Leave room for the suffix even at the filename limit.
+                    let tail = "-\(suffix).red"
+                    if suffix > 1 {
+                        while !stem.isEmpty && stem.utf8.count + tail.utf8.count > 255 { stem.removeLast() }
+                        if stem.isEmpty { stem = "untitled" }
+                    }
+                    let name = suffix == 1 ? file.name : stem + tail
                     let folded = name.lowercased()
                     suffix += 1
                     if claimed.contains(folded) { continue }
@@ -166,8 +194,9 @@ extension UserLibrary {
             }
             try commit(result)
         } catch {
-            for (url, bytes) in created where contains(url) && (try? Data(contentsOf: url)) == bytes {
-                try? fm.removeItem(at: url)
+            for (url, bytes) in created where contains(url) &&
+                    (try? RedcodeSelection.read(url, limit: RedcodeSelection.fileLimit)) == bytes {
+                _ = unlink(url.path)
             }
             throw error
         }

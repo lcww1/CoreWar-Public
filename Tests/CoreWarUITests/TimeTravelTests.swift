@@ -19,6 +19,57 @@ private func loadedSession(maxCycles: Int = 60) -> BattleSession {
 
 @MainActor
 @Suite struct TimeTravelTests {
+    @Test func eliminatingWithoutPausingStillRecordsWhyItDied() throws {
+        let session = loadedSession()
+        session.slots[0].source = "DAT 0,0"
+        session.slots[1].source = "JMP 0"
+        session.addWarrior(source: "JMP 0")
+        session.inspectorTab = .watch
+        session.stepCycle()
+        #expect(session.position == 3)
+        #expect(session.inspectorTab == .watch)
+        let report = try #require(session.postMortem)
+        #expect(report.warrior == 0)
+        #expect(report.fatalStep == 0)
+        // Edits following a death don't invalidate the report.
+        session.poke(address: 3, instruction: Instruction(.spl, .b, .direct, 0, .direct, 0))
+        #expect(session.postMortem == report)
+    }
+
+    @Test func jumpingAcrossAnEliminationRestoresItsReportAfterRewatch() throws {
+        let session = BattleSession()
+        session.slots[0].source = "JMP 0"
+        session.slots[1].source = "DAT 0,0"
+        session.loadBattle()
+        session.stepCycle()
+        let report = try #require(session.postMortem)
+        session.rewatch()
+        #expect(session.postMortem == nil)
+        session.inspectorTab = .cell
+        session.seek(to: session.tip)
+        #expect(session.postMortem == report)
+        #expect(session.inspectorTab == .cell)
+        session.stepBack()
+        session.poke(address: report.fatalPC, instruction: Instruction(.jmp, .b, .direct, 0, .direct, 0))
+        #expect(session.postMortem == nil)
+    }
+
+    @Test func editingThePastShowsTheNewOutcomeAfterExploringTheOldOne() async throws {
+        let session = loadedSession()
+        session.slots[0].source = "JMP 0"
+        session.slots[1].source = "DAT 0,0"
+        session.loadBattle()
+        session.stepCycle()
+        try #require(session.showsRoundEndBanner)
+        session.roundEndAcknowledged = true
+        session.stepBack()
+        let address = try #require(session.slots[1].loadAddress)
+        session.poke(address: address, instruction: Instruction(.jmp, .b, .direct, 0, .direct, 0))
+        let result = await session.finishRecording()
+        #expect(result?.survivors == [0, 1])
+        #expect(session.showsRoundEndBanner)
+    }
+
     @Test func equivalentPokePreservesTheRecordedFutureAndPostMortem() throws {
         let session = BattleSession()
         session.slots[0].source = "JMP 0"
@@ -114,14 +165,34 @@ private func loadedSession(maxCycles: Int = 60) -> BattleSession {
         #expect(session.isAtTip)
     }
 
-    @Test func longSeekUsesSnapshotsAndStaysConsistent() {
-        let session = loadedSession(maxCycles: 60)
-        // Run out the whole round (two warriors × 60 cycles = 120 steps max).
-        while session.phase != .ended { session.stepOnce() }
+    @Test func longSeekUsesSnapshotsAndStaysConsistent() async throws {
+        let session = loadedSession(maxCycles: Recorder.snapshotStride + 100)
+        session.slots[0].source = "JMP 0"
+        session.slots[1].source = "JMP 0"
+        session.loadBattle()
+        _ = await session.finishRecording()
+        // Branch exactly at a periodic snapshot. The newer, edited snapshot
+        // must win for every later seek, even after a second edit there.
+        session.seek(to: Recorder.snapshotStride)
+        let before = try #require(session.engine)
+        session.poke(address: 3, instruction: Instruction(.spl, .b, .direct, 0, .direct, 0))
+        session.poke(address: 3, instruction: Instruction(.jmp, .b, .direct, 4, .direct, 0))
+        let edited = try #require(session.engine)
+        _ = await session.finishRecording()
         let tip = session.tip
         let tipEngine = session.engine
+        try #require(tip > 2 * Recorder.snapshotStride)
+        session.seek(to: Recorder.snapshotStride - 1)
+        var restored = try #require(session.engine)
+        _ = restored.step()
+        #expect(restored == before)
         session.seek(to: 3)
         #expect(session.position == 3)
+        session.seek(to: Recorder.snapshotStride + 4)
+        var expected = edited
+        for _ in 0..<4 { _ = expected.step() }
+        #expect(session.engine == expected)
+        session.seek(to: 3)
         session.seek(to: tip)
         #expect(session.engine == tipEngine)
         #expect(session.phase == .ended)
@@ -274,6 +345,20 @@ private func loadedSession(maxCycles: Int = 60) -> BattleSession {
         #expect(session.pinnedCell != bomb)     // ...but no watch trigger fired
         session.toggleWatchPause(bomb)          // re-arm
         #expect(session.isWatchPausing(bomb))
+    }
+
+    @Test func individualWatchCanBeRemovedAfterFailedPresetChange() {
+        let session = loadedSession()
+        session.toggleWatch(101)
+        session.toggleWatchPause(101)
+        session.slots[0].source = "NOT REDCODE"
+        session.applyPreset(.nano)
+        #expect(session.phase == .setup)
+        session.toggleWatch(101)
+        #expect(session.watchedCells.isEmpty)
+        #expect(session.mutedWatchCells.isEmpty)
+        session.toggleWatch(101)
+        #expect(session.watchedCells.isEmpty)
     }
 
     @Test func watchpointPausesRunAtTheWrite() {

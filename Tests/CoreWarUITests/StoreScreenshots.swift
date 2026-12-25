@@ -39,23 +39,12 @@ struct StoreScreenshots {
             window.displayIfNeeded()
             try await Task.sleep(for: .milliseconds(1150))
             host.layoutSubtreeIfNeeded()
-            let image = try #require(host.bitmapImageRepForCachingDisplay(in: frame))
-            host.cacheDisplay(in: frame, to: image)
-            // Deliver native-size, opaque sRGB PNGs, including on non-Retina displays.
-            let pixels = try #require(image.cgImage)
-            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-            let surface = try #require(CGContext(data: nil, width: pixels.width, height: pixels.height,
-                bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-            surface.draw(pixels, in: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
-            let output = directory.appendingPathComponent(name + ".png")
-            let file = try #require(CGImageDestinationCreateWithURL(output as CFURL, UTType.png.identifier as CFString, 1, nil))
-            CGImageDestinationAddImage(file, try #require(surface.makeImage()), nil)
-            try #require(CGImageDestinationFinalize(file))
-            let size = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            try #require(size > 35_000)
+            try Self.writePNG(host, to: directory.appendingPathComponent(name + ".png"))
             window.contentView = nil
         }
 
+        let intro = IntroLesson()
+        try await render("06-your-turn", IntroLessonView(lesson: intro), dark: true, width: 1280)
         session.applyScenario(Library.scenarios[1])
         session.addWarrior(source: Scenarios.impSource)
         session.loadBattle()
@@ -86,7 +75,7 @@ struct StoreScreenshots {
         session.showAssembledView = true
         session.inspectorTab = .warrior
         try await render("04-ring", ContentView(session: session), dark: false)
-        // Closing the first lesson window deliberately resets its state.
+        // Run the comparison with its own lesson and recording.
         let comparison = IntroLesson()
         comparison.predict(4292)
         comparison.followPointer()
@@ -97,5 +86,22 @@ struct StoreScreenshots {
         await comparison.runVariation()
         try #require(comparison.page == .compare && comparison.failure == nil)
         try await render("05-comparison", IntroLessonView(lesson: comparison), dark: true, width: 1280)
+    }
+
+    static func writePNG(_ host: NSView, to output: URL) throws {
+        let frame = host.bounds
+        let image = try #require(host.bitmapImageRepForCachingDisplay(in: frame))
+        host.cacheDisplay(in: frame, to: image)
+        // Deliver native-size, opaque sRGB PNGs, including on non-Retina displays.
+        let pixels = try #require(image.cgImage)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let surface = try #require(CGContext(data: nil, width: pixels.width, height: pixels.height,
+            bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        surface.draw(pixels, in: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
+        let file = try #require(CGImageDestinationCreateWithURL(output as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(file, try #require(surface.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(file))
+        let size = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        try #require(size > 35_000)
     }
 }

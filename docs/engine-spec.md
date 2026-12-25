@@ -181,6 +181,7 @@ V6 RESOLVED (see v0.5 header): pMARS load listings put `NOP` with `DAT` (`.F`), 
 **`icws88`** (per warrior; auto-applied by a `;redcode-88` header — an explicitly passed dialect, CLI `--dialect88` or API parameter, overrides the header):
 - Opcodes limited to: `DAT MOV ADD SUB JMP JMZ JMN DJN CMP SLT SPL` (11).
 - Modes limited to: `# $ @ <`.
+- Use `END label` to set the entry point. Strict ’88 rejects `ORG`.
 - Explicit modifiers are a **syntax error**; defaults (§5.4) applied.
 - ICWS'88 operand-validity rules enforced at assembly (e.g., `DAT` operands must be `#` or `<`; jump-family A-operand must not be `#`; write-target B-operand must not be `#`). See V7 for the pMARS exceptions.
 - Runtime semantics: none — '88 warriors run as assembled '94 load code, which the '94 draft was explicitly designed to make behavior-identical.
@@ -198,12 +199,12 @@ V6 RESOLVED (see v0.5 header): pMARS load listings put `NOP` with `DAT` (`.F`), 
 Pipeline: **lex → parse → substitute `EQU` → evaluate expressions → resolve labels → apply default modifiers → validate (dialect rules, length ≤ maxLength, P-space allowed?) → emit load code**.
 
 - **Syntax:** one instruction per line; `; comment`; labels (leading identifier); operands comma-separated; missing B-operand completed per standard convention (V9 — e.g., `JMP 5` → B becomes `$0`; `DAT 5` → the given operand lands in the B-field with A `#0`).
-- Opcodes, modes, modifiers and pseudo-ops ignore case. Labels and EQU names are case-sensitive and share a namespace.
+- Opcodes, modes, modifiers and pseudo-ops ignore case. Labels and EQU names are case-sensitive and share a namespace. Pending labels on a definition become aliases. Counter references in EQU text resolve where the definition is used.
 - The assembler accepts `ORG expr`, `END [expr]`, single-line `EQU` expressions or operands, and nested `FOR expr` … `ROF` blocks.
 - FOR evaluates its count at the point of use. Earlier labels are relative, and earlier definitions, battle constants and enclosing counters are available. The last preceding label is the optional counter. It runs from 1 through the count and joins names with `&` using at least two digits. Nonpositive counts skip the entire block including assertions. An active END stops assembly. Header metadata belongs outside blocks.
 - The assembler permits up to 16 nested levels and 1,024 iterations per block. All blocks share 8,192 body line visits and 512 KiB of visited UTF-8 line content, including skipped text and closing directives. The warrior length limit still applies. Diagnostics and emitted instructions retain original source line numbers.
-- **Expressions** support checked integer arithmetic, labels as relative offsets, comparisons and logical operators, including grouped assertions. Overflow and division by zero produce line diagnostics. Expression EQU definitions expand as text before parsing. Only explicit parentheses group their terms. Expansion is limited to 64 levels and 16,384 cumulative input bytes per expression, with a 1 MiB substitution budget across the assembly. The parser limits nesting to 64 and unary or primary terms to 256. Evaluation limits depth to 64 and visits to 4,096 per expression.
-- The last ORG sets the entry point. END can supply it if ORG is absent or resolves to zero. A top-level END terminates the metadata scan as well as assembly. An assertion must start a comment-only line.
+- **Expressions** support checked integer arithmetic, labels as relative offsets, comparisons and logical operators such as unary `!`. Assertions can group terms in parentheses. Comparisons have equal precedence and associate left to right. Both sides of logical operators are evaluated. Overflow and division by zero produce line diagnostics. Expression EQU definitions expand as text before parsing. Only explicit parentheses group their terms. Expansion is limited to 64 levels and 16,384 cumulative input bytes per expression, with a 1 MiB substitution budget across the assembly. The parser limits nesting to 64 and unary or primary terms to 256. Evaluation limits depth to 64 and visits to 4,096 per expression.
+- Entry expressions wrap modulo core size. The last ORG sets the entry point. END can supply it if ORG is absent or resolves to zero. The final entry must be within the program. A top-level END terminates the metadata scan as well as assembly. An assertion must start a comment-only line. Label references in the assertion are relative to the next instruction at that point.
 - **Predefined symbols** include `CORESIZE, MAXPROCESSES, MAXCYCLES, MAXLENGTH, MINDISTANCE, PSPACESIZE, VERSION, WARRIORS, ROUNDS`. `CURLINE` counts the instructions emitted so far, starting at zero. A match assembles with its chosen round count. The single-battle editor uses one round.
 - **`;assert expr`** — evaluated at load time against the battle config; failure blocks loading with a clear message. Essential for core-size-portable warriors (e.g., `;assert CORESIZE % 4 == 0`).
 - **Metadata comments** parsed for display: `;redcode(-88|-94)?`, `;name`, `;author`, `;strategy` (multi-line accumulate).
@@ -276,6 +277,8 @@ The CLI and UI both use [MatchRunner](../Sources/CoreWarKit/MatchRunner.swift). 
 ## 12. Out of scope for v1 (explicitly)
 
 Read/write limits (`readLimit`/`writeLimit`), `PIN`/shared P-space, evolver-generated warriors, custom core background fill, multi-warrior scoring formulas (coordinator reports raw win/tie/loss tallies; formulas are presentation).
+
+The current [pMARS 0.9.4 suite](../Tests/CoreWarUITests/PMARSComparisonTests.swift) checks 144 battle outcomes, 26 assembled listings and eight acceptance or rejection cases, including strict ’88 mode. The older register below records the original engine checks.
 
 ## 13. Verification register — RESOLVED (v0.5, empirically vs pMARS 0.9.2)
 

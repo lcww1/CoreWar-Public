@@ -9,10 +9,7 @@ import CoreWarKit
 public struct EditorPane: View {
     @Bindable private var session: BattleSession
     @State private var saveError: String? = nil
-    /// Filename of the last save; while set, the save button shows a green
-    /// checkmark (layout-neutral — a transient caption jolted narrow panes).
-    @State private var savedFilename: String? = nil
-    @State private var savedCaptionClear: Task<Void, Never>? = nil
+    private var savedFilename: String? { session.savedFilename(for: tab) }
 
     public init(session: BattleSession) {
         self.session = session
@@ -124,15 +121,15 @@ public struct EditorPane: View {
         // inside the update that delivered the request; the coordinator's
         // id guard makes the trailing nil delivery a no-op.
         .onChange(of: session.editorReveal) { _, request in
-            guard request != nil else { return }
-            Task { @MainActor in session.editorReveal = nil }
+            guard let request else { return }
+            Task { @MainActor in
+                if session.editorReveal == request { session.editorReveal = nil }
+            }
         }
         // Belt-and-braces: the computed glow already gates on the assembled
         // view, but a stale caret line has no business outliving the editor.
         .onChange(of: currentSlot?.bufferID) { _, _ in
-            savedCaptionClear?.cancel()
-            savedFilename = nil
-            session.sourceCursorLine = nil
+            if session.editorReveal?.warrior != tab { session.sourceCursorLine = nil }
         }
         .onChange(of: session.showAssembledView) { _, assembled in
             if assembled { session.sourceCursorLine = nil }
@@ -184,6 +181,7 @@ public struct EditorPane: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel("Save warrior to library")
+        .accessibilityValue(savedFilename.map { "Saved \($0)" } ?? "")
         .help(savedFilename.map { "Saved \($0) ✓" } ?? saveHelp)
         .fixedSize()
     }
@@ -208,14 +206,7 @@ public struct EditorPane: View {
 
     private func saveCurrentWarrior() {
         do {
-            let entry = try session.saveToLibrary(slot: tab)
-            savedFilename = entry.id
-            savedCaptionClear?.cancel()
-            savedCaptionClear = Task {
-                try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled else { return }
-                savedFilename = nil
-            }
+            try session.saveToLibrary(slot: tab)
         } catch {
             // This path has its own alert; keep the shared lastError banner
             // for menu saves only, so the error doesn't show twice.
@@ -242,20 +233,9 @@ public struct EditorPane: View {
     }
 
     private var assembledText: String {
-        guard session.slots.indices.contains(tab) else { return "" }
-        if session.slots[tab].isEdited {
-            // Reflect the buffer, not the stale load, when previewing.
-            let result = Assembler.assemble(
-                session.slots[tab].source, config: session.config,
-                warriorCount: session.slots.count)
-            if let warrior = result.warrior {
-                return LoadFile.text(for: warrior)
-            }
-            return "— fix assembly errors to see the assembled form —"
-        }
-        if let assembled = session.slots[tab].assembled {
+        if let assembled = session.assembledPreview(for: tab) {
             return LoadFile.text(for: assembled)
         }
-        return "— not assembled yet; Load the battle first —"
+        return "— fix assembly errors to see the assembled form —"
     }
 }

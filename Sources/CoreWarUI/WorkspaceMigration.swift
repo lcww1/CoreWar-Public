@@ -24,7 +24,7 @@ struct WorkspaceImport {
         guard store.backups.contains(backup), info.isRegularFile == true, info.isSymbolicLink == false else {
             throw TransferError("This backup is no longer available.")
         }
-        snapshot = try WorkspaceStore.decode(Data(contentsOf: backup))
+        snapshot = try WorkspaceStore.decode(RedcodeSelection.read(backup))
         name = "Local backup"
         isBackup = true
     }

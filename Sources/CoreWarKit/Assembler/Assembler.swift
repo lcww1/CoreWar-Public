@@ -167,12 +167,22 @@ public enum Assembler {
                         currentOffset: location.offset, labelsAreRelative: relative,
                         counters: location.counters, work: work)
         }
-        func commit(_ name: String, line: Int) {
+        func canDefine(_ name: String, line: Int) -> Bool {
+            if predefined[name] != nil || name == "CURLINE" {
+                fail(line, "reserved symbol '\(name)'")
+                return false
+            }
             if labels[name] != nil || equs[name] != nil {
                 fail(line, "duplicate label '\(name)'")
-            } else {
-                labels[name] = instructionCount
+                return false
             }
+            return true
+        }
+        func commitLabels() {
+            for label in pending where canDefine(label.name, line: label.line) {
+                labels[label.name] = instructionCount
+            }
+            pending.removeAll(keepingCapacity: true)
         }
 
         while !ended && next < lines.count {
@@ -206,12 +216,13 @@ public enum Assembler {
             let code = codePart.trimmingCharacters(in: .whitespaces)
             guard !code.isEmpty else { continue }
 
-            // Tokenize the leading words to peel off labels.
-            var scanner = LineScanner(Repetition.substitute(code, counters: loops.counters))
-            var lineLabels: [String] = []
+            // Expand counters in names now, but keep EQU bodies verbatim.
+            // Expressions substitute counters in the context of each use.
+            var scanner = LineScanner(code)
             var opcodeToken: String? = nil
 
-            while let word = scanner.peekWord() {
+            while let rawWord = scanner.peekWord() {
+                let word = Repetition.substitute(rawWord, counters: loops.counters)
                 let upper = word.uppercased()
                 let baseOpcode = upper.split(separator: ".").first.map(String.init) ?? upper
                 // Dialect-aware so token recognition has one rule (today the
@@ -231,7 +242,7 @@ public enum Assembler {
                 if isValidIdentifier(label) {
                     // Labels are case-SENSITIVE (V9 confirmed: pMARS treats
                     // Foo and foo as distinct symbols).
-                    lineLabels.append(label)
+                    pending.append((label, lineNo))
                     scanner.consumeWord()
                 } else {
                     fail(lineNo, "unrecognized token '\(word)'")
@@ -240,26 +251,15 @@ public enum Assembler {
                 }
             }
 
-            // A counter may be the last label on the preceding line.
-            guard let opToken = opcodeToken else {
-                pending += lineLabels.map { ($0, lineNo) }
-                continue
-            }
-            var counter: String?
-            if opToken.uppercased() == "FOR" {
-                counter = lineLabels.popLast() ?? pending.popLast()?.name
-            }
-            for label in pending { commit(label.name, line: label.line) }
-            pending.removeAll(keepingCapacity: true)
-            func commitLabels() {
-                for label in lineLabels { commit(label, line: lineNo) }
-            }
+            guard let opToken = opcodeToken else { continue }
 
             let rest = scanner.remainder().trimmingCharacters(in: .whitespaces)
             let upperOp = opToken.uppercased()
 
             switch upperOp {
             case "FOR", "ROF":
+                // A counter may be the last label on the preceding line.
+                let counter = upperOp == "FOR" ? pending.popLast()?.name : nil
                 commitLabels()
                 do {
                     if upperOp == "ROF" {
@@ -282,6 +282,10 @@ public enum Assembler {
 
             case "ORG", "END":
                 commitLabels()
+                if upperOp == "ORG" && effectiveDialect == .icws88 {
+                    fail(lineNo, "ORG is not part of ICWS'88. Use END with the starting label instead.")
+                    continue
+                }
                 if !rest.isEmpty {
                     parsed.append((.start(line: lineNo, directive: upperOp, expr: rest), location))
                 } else if upperOp == "ORG" {
@@ -290,19 +294,11 @@ public enum Assembler {
                 if upperOp == "END" { ended = true }
 
             case "EQU":
-                guard !lineLabels.isEmpty else {
+                guard !pending.isEmpty else {
                     fail(lineNo, "EQU requires a label. Multiline EQU definitions are unsupported.")
                     continue
                 }
-                guard lineLabels.count == 1 else {
-                    fail(lineNo, "EQU requires exactly one preceding label")
-                    continue
-                }
-                let name = lineLabels[0]  // case-sensitive, like labels (V9)
-                if equs[name] != nil || labels[name] != nil {
-                    fail(lineNo, "duplicate symbol '\(name)'")
-                    continue
-                }
+                defer { pending.removeAll(keepingCapacity: true) }
                 do {
                     // Validate even unused definitions, but preserve grouping
                     // exactly as typed for substitution at the use site.
@@ -311,7 +307,11 @@ public enum Assembler {
                     let body = rest.first.flatMap(AddressMode.parse) == nil ? rest : String(rest.dropFirst())
                     _ = try ExpressionParser.parse(body.replacingOccurrences(
                         of: #"(?<=[\w])&(?=[A-Za-z_])"#, with: "_", options: .regularExpression))
-                    equs[name] = rest
+                    // All preceding labels, including those on separate
+                    // lines, alias the same single-line definition.
+                    for label in pending where canDefine(label.name, line: label.line) {
+                        equs[label.name] = rest
+                    }
                 } catch let e as ExpressionError {
                     fail(lineNo, "EQU: \(e.message)")
                 } catch {
@@ -367,15 +367,15 @@ public enum Assembler {
             }
         }
 
-        for label in pending { commit(label.name, line: label.line) }
+        commitLabels()
         if !ended, let line = loops.openLine { fail(line, "FOR without a matching ROF") }
 
         // ---- Pass B: evaluate & emit --------------------------------------
 
-        // ;assert — labels resolve absolute; failure blocks loading (spec §7).
+        // Assertions, like FOR counts, use the current instruction offset.
         for entry in asserts {
             do {
-                let value = try evaluate(entry.expr, context(entry.location, relative: false))
+                let value = try evaluate(entry.expr, context(entry.location, relative: true))
                 if value == 0 {
                     fail(entry.line, ";assert failed for this configuration (core size \(config.coreSize))")
                 }
@@ -393,6 +393,7 @@ public enum Assembler {
         // cannot desync.
         var sourceLines: [Int] = []
         var orgOffset = 0
+        var startLine = 1
         var sawOrg = false
 
         for (record, location) in parsed {
@@ -401,14 +402,17 @@ public enum Assembler {
                 do {
                     // pMARS 0.9.4 uses an END operand only when the last ORG
                     // resolved to zero or was absent. Still validate the operand.
-                    let offset = try evaluate(expr, context(location, relative: false))
+                    let rawOffset = try evaluate(expr, context(location, relative: false))
+                    let offset = config.norm(rawOffset)
                     if directive == "ORG" {
                         if sawOrg { warn(line, "multiple ORG directives; last one wins") }
                         sawOrg = true
                         orgOffset = offset
+                        startLine = line
                     } else if orgOffset == 0 {
                         orgOffset = offset
-                    } else if offset != 0 {
+                        startLine = line
+                    } else if rawOffset != 0 {
                         warn(line, "nonzero ORG takes precedence over the END address")
                     }
                 } catch let e as ExpressionError {
@@ -519,7 +523,7 @@ public enum Assembler {
             fail(lines.count, "warrior is \(code.count) instructions; max length is \(config.maxLength)")
         }
         if !code.isEmpty && !(0..<code.count).contains(orgOffset) {
-            fail(lines.count, "start address \(orgOffset) is outside the warrior (0..\(code.count - 1))")
+            fail(startLine, "start address \(orgOffset) is outside the warrior (0..\(code.count - 1))")
         }
 
         guard !diagnostics.contains(where: { $0.severity == .error }) else {

@@ -1,6 +1,7 @@
 /// My Warriors is a folder of plain .red files. The sandboxed app injects
 /// a private directory. The development launcher keeps its Documents path.
 
+import Darwin
 import Foundation
 import Observation
 import CoreWarKit
@@ -25,7 +26,7 @@ public final class UserLibrary {
 
     public let folder: URL
     public private(set) var entries: [Entry] = []
-    /// Last save/trash failure, for UI paths with no alert of their own.
+    /// Last save/trash warning or failure, for UI paths with no alert of their own.
     public var lastError: String? = nil
 
     public static var defaultFolder: URL {
@@ -70,7 +71,9 @@ public final class UserLibrary {
 
     /// A workspace may only re-anchor a plain .red file in this library.
     func contains(_ url: URL) -> Bool {
-        url.isFileURL && url.pathExtension.lowercased() == "red"
+        var url = url
+        url.removeAllCachedResourceValues()
+        return url.isFileURL && url.pathExtension.lowercased() == "red"
             && url.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path
             && (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true
     }
@@ -96,17 +99,21 @@ public final class UserLibrary {
     public func save(
         source: String, to existingURL: URL? = nil, expectedSource: String? = nil
     ) throws -> Entry {
+        lastError = nil
         let data = Data(source.utf8)
+        guard !data.contains(0) else {
+            throw TransferError("Remove the NUL character before saving to My Warriors.")
+        }
         let url: URL
         if let existingURL, FileManager.default.fileExists(atPath: existingURL.path) {
             guard contains(existingURL) else { throw SaveError.outsideLibrary }
             let baseline = expectedSource ?? entries.first { $0.url == existingURL }?.source
-            let disk = try Data(contentsOf: existingURL)
+            let disk = try RedcodeSelection.read(existingURL)
             guard disk == data || baseline.map({ Data($0.utf8) == disk }) == true else {
                 throw SaveError.changed
             }
             url = existingURL
-            try data.write(to: url, options: .atomic)
+            try replace(data, at: url, expecting: disk)
         } else {
             // Vanished existingURL falls through here: create a new file.
             try FileManager.default.createDirectory(
@@ -129,6 +136,23 @@ public final class UserLibrary {
             name: Self.declaredName(meta) ?? url.deletingPathExtension().lastPathComponent,
             author: meta.author, strategy: meta.strategy, dialect: meta.declaredDialect,
             source: source, modified: Date())
+    }
+
+    /// Preserve a Finder or second-instance edit made between the baseline
+    /// check and the swap. A displaced version is itself a visible warrior.
+    func replace(_ data: Data, at url: URL, expecting previous: Data) throws {
+        guard contains(url) else { throw SaveError.outsideLibrary }
+        guard data != previous else { return }
+        let staged = folder.appendingPathComponent("Conflict-\(UUID().uuidString).red")
+        try data.write(to: staged, options: .withoutOverwriting)
+        do {
+            if try WorkspaceStore.install(staged, at: url, replacing: previous) {
+                lastError = "Saved both versions. The other edit is in My Warriors as \(staged.lastPathComponent)."
+            }
+        } catch {
+            _ = unlink(staged.path)
+            throw error
+        }
     }
 
     /// The `;name`, trimmed — a bare `;name ` line scans as "" and must read
@@ -180,7 +204,11 @@ public final class UserLibrary {
     /// Trash IS the undo. Failures land in `lastError`.
     public func trash(_ entry: Entry) {
         do {
+            guard contains(entry.url), try RedcodeSelection.read(entry.url) == Data(entry.source.utf8) else {
+                throw TransferError("This file changed since it was listed. Review it before moving it to the Trash.")
+            }
             try FileManager.default.trashItem(at: entry.url, resultingItemURL: nil)
+            lastError = nil
         } catch {
             lastError = error.localizedDescription
         }

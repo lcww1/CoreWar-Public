@@ -39,7 +39,7 @@ struct RedcodeEditor: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isContinuousSpellCheckingEnabled = false
         textView.textContainerInset = NSSize(width: 6, height: 8)
-        textView.string = text
+        context.coordinator.withProgrammaticSelection { textView.string = text }
         RedcodeHighlighter.highlight(textView, errorLines: errorLines)
         return scroll
     }
@@ -47,20 +47,24 @@ struct RedcodeEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let textView = scroll.documentView as? NSTextView else { return }
         let switched = context.coordinator.parent.bufferID != bufferID
+        let replaceText = switched || !textView.string.utf8.elementsEqual(text.utf8)
+        let diagnosticsChanged = context.coordinator.parent.errorLines != errorLines
         context.coordinator.parent = self
-        if switched || !textView.string.utf8.elementsEqual(text.utf8) {
+        if replaceText {
             // External buffer replacement (warrior switch, Library load):
             // purge undo so ⌘Z can't splice another warrior's text in here.
             context.coordinator.undoManager.removeAllActions()
             let selection = textView.selectedRange()
-            textView.string = text
             let clamped = NSRange(
                 location: min(selection.location, (text as NSString).length), length: 0)
             context.coordinator.withProgrammaticSelection {
+                textView.string = text
                 textView.setSelectedRange(clamped)
             }
         }
-        RedcodeHighlighter.highlight(textView, errorLines: errorLines)
+        if replaceText || diagnosticsChanged {
+            RedcodeHighlighter.highlight(textView, errorLines: errorLines)
+        }
         // Reveal handling AFTER the text sync: a same-transaction warrior
         // switch must target the NEW buffer. The id guard makes this
         // idempotent across make/update passes and later nil deliveries.
@@ -107,21 +111,14 @@ struct RedcodeEditor: NSViewRepresentable {
             guard let textView = notification.object as? NSTextView else { return }
             parent.text = textView.string
             parent.onEdit()
-            RedcodeHighlighter.highlight(textView, errorLines: [])
+            RedcodeHighlighter.highlight(textView, errorLines: parent.errorLines)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard !isProgrammaticSelection,
                   let textView = notification.object as? NSTextView else { return }
-            let source = textView.string as NSString
-            let location = min(textView.selectedRange().location, source.length)
-            // 1-based line = newlines before the caret + 1 (buffers are
-            // small — warriors top out around a hundred short lines).
-            var line = 1
-            for index in 0..<location where source.character(at: index) == 0x0A {
-                line += 1
-            }
-            parent.onCursorLine(line)
+            parent.onCursorLine(RedcodeHighlighter.lineNumber(
+                at: textView.selectedRange().location, in: textView.string as NSString))
         }
     }
 }
@@ -165,21 +162,41 @@ enum RedcodeHighlighter {
     private static let pseudoOps: Set<String> = ["ORG", "END", "EQU", "FOR", "ROF"]
     private static let modeSigils = Set("#$*@{<}>")
 
-    /// Character range of a 1-based line; nil when the line is beyond the
-    /// buffer. The same byLines walk highlight() uses — the one
-    /// line→range conversion in the codebase.
-    static func lineRange(_ line: Int, in source: NSString) -> NSRange? {
-        var current = 0
-        var found: NSRange? = nil
-        source.enumerateSubstrings(
-            in: NSRange(location: 0, length: source.length),
-            options: [.byLines, .substringNotRequired]
-        ) { _, lineRange, _, stop in
-            current += 1
-            if current == line {
-                found = lineRange
-                stop.pointee = true
+    /// Match the assembler's Character.isNewline, including CRLF as one
+    /// break and VT/FF as breaks. NSTextView uses UTF-16 offsets.
+    private static func enumerateLines(
+        in source: NSString, visit: (Int, NSRange) -> Bool
+    ) {
+        var line = 1
+        var start = 0
+        var offset = 0
+        for character in source as String {
+            let next = offset + character.utf16.count
+            if character.isNewline {
+                guard visit(line, NSRange(location: start, length: offset - start)) else { return }
+                line += 1
+                start = next
             }
+            offset = next
+        }
+        _ = visit(line, NSRange(location: start, length: offset - start))
+    }
+
+    static func lineNumber(at location: Int, in source: NSString) -> Int {
+        var result = 1
+        enumerateLines(in: source) { line, range in
+            guard range.location <= location else { return false }
+            result = line
+            return NSMaxRange(range) < location
+        }
+        return result
+    }
+
+    static func lineRange(_ line: Int, in source: NSString) -> NSRange? {
+        var found: NSRange?
+        enumerateLines(in: source) { current, lineRange in
+            if current == line { found = lineRange }
+            return current < line
         }
         return found
     }
@@ -192,11 +209,8 @@ enum RedcodeHighlighter {
         storage.setAttributes(
             [.font: font, .foregroundColor: NSColor.textColor], range: fullRange)
 
-        var lineNumber = 0
-        source.enumerateSubstrings(
-            in: fullRange, options: [.byLines, .substringNotRequired]
-        ) { _, lineRange, _, _ in
-            lineNumber += 1
+        enumerateLines(in: source) { lineNumber, lineRange in
+            guard lineRange.length > 0 else { return true }
             highlightLine(source, lineRange: lineRange, in: storage)
             if errorLines.contains(lineNumber) {
                 storage.addAttributes([
@@ -204,6 +218,7 @@ enum RedcodeHighlighter {
                     .underlineStyle: NSUnderlineStyle.single.rawValue
                 ], range: lineRange)
             }
+            return true
         }
         storage.endEditing()
     }

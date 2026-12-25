@@ -48,7 +48,10 @@ public final class BattleSession {
         }
 
         public var displayName: String { loadedName ?? "Warrior \(id + 1)" }
-        public var isEdited: Bool { loadedSource != nil && loadedSource != source }
+        public var isEdited: Bool {
+            guard let loadedSource else { return false }
+            return !source.utf8.elementsEqual(loadedSource.utf8)
+        }
         /// Computed from the buffer (not stored) so the '88 badge tracks edits
         /// instantly and survives roster reordering with no reindexed() help.
         public var declaredDialect: Dialect? { Assembler.scanMetadata(source).declaredDialect }
@@ -152,7 +155,8 @@ public final class BattleSession {
 
     // Match play (ui-spec §11) — see Match.swift for the coordinator.
     public var matchRounds = 20
-    public internal(set) var replayingRound: Int?
+    var replay: MatchReplay?
+    public var replayingRound: Int? { replay?.round }
     public internal(set) var match: MatchState? = nil
     var matchTask: Task<Void, Never>? = nil
 
@@ -285,7 +289,8 @@ public final class BattleSession {
     // MARK: - Load / reset
 
     public func loadBattle() {
-        replayingRound = nil
+        replay = nil
+        editorReveal = nil
         cancelRun()
         loadError = nil
         separationWarning = nil
@@ -595,6 +600,19 @@ public final class BattleSession {
         addWarrior(source: Library.newWarriorTemplate(author: nil))
     }
 
+    // Save, Save As Copy and the toolbar button share one confirmation.
+    // Bind it to the buffer so that switching tabs never marks a different
+    // warrior as saved. An edit immediately hides the checkmark.
+    private var confirmedBuffer: UUID?
+    @ObservationIgnored private var clearConfirmation: Task<Void, Never>?
+
+    func savedFilename(for index: Int) -> String? {
+        guard slots.indices.contains(index),
+              slots[index].bufferID == confirmedBuffer,
+              !slots[index].hasUnsavedChanges else { return nil }
+        return slots[index].libraryFileURL?.lastPathComponent
+    }
+
     /// ⌘S: save a slot's buffer to the user library — updating its file when
     /// it has one, else creating a fresh one. The returned URL is written
     /// back to the slot (re-anchors after a vanished-file fallback).
@@ -603,6 +621,8 @@ public final class BattleSession {
         guard slots.indices.contains(index) else {
             throw ParseFailure(message: "no such warrior slot")
         }
+        clearConfirmation?.cancel()
+        confirmedBuffer = nil
         do {
             let slot = slots[index]
             let entry = try userLibrary.save(
@@ -610,7 +630,11 @@ public final class BattleSession {
                 expectedSource: slot.savedSource ?? slot.source)
             slots[index].libraryFileURL = entry.url
             slots[index].savedSource = slot.source
-            userLibrary.lastError = nil
+            confirmedBuffer = slot.bufferID
+            clearConfirmation = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { self?.confirmedBuffer = nil }
+            }
             saveWorkspace()
             return entry
         } catch {
@@ -623,7 +647,7 @@ public final class BattleSession {
     // Reopen without a file binding so saving a draft cannot overwrite the original.
     private func preserveDraft(_ slot: Slot) {
         if let url = slot.libraryFileURL,
-           let disk = try? Data(contentsOf: url), disk == Data(slot.source.utf8) { return }
+           let disk = try? RedcodeSelection.read(url), disk == Data(slot.source.utf8) { return }
         guard slot.libraryFileURL != nil || slot.hasUnsavedChanges else { return }
         recoveredDrafts.removeAll { $0.utf8.elementsEqual(slot.source.utf8) }
         recoveredDrafts.insert(slot.source, at: 0)
@@ -664,8 +688,13 @@ public final class BattleSession {
     /// ⌘-number all follow). Selection tracks the moved warrior; match
     /// results are invalidated because their indices describe the old order.
     public func moveWarriors(fromOffsets source: IndexSet, toOffset destination: Int) {
+        guard (0...slots.count).contains(destination),
+              !source.isEmpty, source.allSatisfy(slots.indices.contains) else { return }
         var order = Array(slots.indices)
         order.move(fromOffsets: source, toOffset: destination)
+        // Dropping immediately before the following warrior, or dropping
+        // the last warrior at the end, should leave the recording intact.
+        guard !order.elementsEqual(slots.indices) else { return }
         let newSelected = order.firstIndex(of: selectedWarrior) ?? 0
         slots.move(fromOffsets: source, toOffset: destination)
         slots = Self.reindexed(slots)
@@ -760,6 +789,16 @@ public final class BattleSession {
                 slots[index].diagnostics = result.diagnostics
             }
         }
+    }
+
+    /// Keep the loaded form (including match-specific ROUNDS) while the
+    /// buffer matches it. A failed load clears all slots' loaded forms,
+    /// but a valid buffer can still be previewed independently.
+    func assembledPreview(for index: Int) -> AssembledWarrior? {
+        guard slots.indices.contains(index) else { return nil }
+        let slot = slots[index]
+        if !slot.isEdited, let assembled = slot.assembled { return assembled }
+        return Assembler.assemble(slot.source, config: config, warriorCount: slots.count).warrior
     }
 
     private var validateTask: Task<Void, Never>? = nil
@@ -861,10 +900,18 @@ public final class BattleSession {
                 restoreSnapshotAndReplay(to: target)
             }
         } else {
+            let start = position
             if target - position <= Recorder.snapshotStride {
                 while position < target { _ = stepForwardOne() }
             } else {
                 restoreSnapshotAndReplay(to: target)
+            }
+            // A seek can cross a death without executing its record (e.g.
+            // via a snapshot). Keep the report available when jumping back
+            // from there to the cell that caused it.
+            if let death = recorder.eliminations.last(where: { $0.step <= target }),
+               death.step > start {
+                buildPostMortem(warrior: death.warrior, fatalStep: death.step - 1)
             }
         }
         refreshAfterTimeTravel()
@@ -896,11 +943,11 @@ public final class BattleSession {
     public private(set) var mutedWatchCells: Set<Int> = []
 
     public func toggleWatch(_ address: Int) {
-        guard address >= 0, address < config.coreSize else { return }
         if watchedCells.contains(address) {
             watchedCells.remove(address)
             mutedWatchCells.remove(address)
         } else {
+            guard address >= 0, address < config.coreSize else { return }
             watchedCells.insert(address)  // new watchpoints pause by default
         }
     }
@@ -952,7 +999,14 @@ public final class BattleSession {
         recorder.recordPoke(
             step: position, address: address, before: before,
             after: after, engineAfter: engine!)
-        postMortem = nil
+        // Exploring the previous outcome doesn't dismiss a new branch's result.
+        roundEndAcknowledged = false
+        // Branching erases only deaths in the discarded future.
+        if let death = recorder.eliminations.last {
+            buildPostMortem(warrior: death.warrior, fatalStep: death.step - 1)
+        } else {
+            postMortem = nil
+        }
         refreshAfterTimeTravel()
     }
 
@@ -1077,6 +1131,9 @@ public final class BattleSession {
               sourceMappingIsCurrent(site.warrior) else { return }
         selectedWarrior = site.warrior
         showAssembledView = false
+        // The editor suppresses selection callbacks for programmatic moves.
+        // Update the caret-to-core mapping in the same transaction.
+        sourceCursorLine = site.line
         revealCounter += 1
         editorReveal = EditorRevealRequest(
             id: revealCounter, warrior: site.warrior, line: site.line)
@@ -1085,25 +1142,31 @@ public final class BattleSession {
     /// 1-based caret line in the source editor (reported by RedcodeEditor).
     public var sourceCursorLine: Int? = nil
 
-    /// The core cell the editor caret maps to (single cell — the grammar is
-    /// one instruction per line). Computed on demand, so it needs no
-    /// invalidation across reloads, reorders, or config changes.
+    /// A FOR block can emit several cells for one source line. Prefer the
+    /// cell being inspected, then the first copy that survived placement.
     public var cursorGlowAddress: Int? {
         guard !showAssembledView, !battleFocusMode,
               let line = sourceCursorLine,
               slots.indices.contains(selectedWarrior),
               sourceMappingIsCurrent(selectedWarrior),
               let assembled = slots[selectedWarrior].assembled,
-              let load = slots[selectedWarrior].loadAddress,
-              let offset = assembled.sourceLines.firstIndex(of: line)
+              let load = slots[selectedWarrior].loadAddress
         else { return nil }
-        let address = config.norm(load + offset)
-        return originalCodeOwner(of: address) == selectedWarrior ? address : nil
+        if let pinnedCell, let site = sourceSite(of: pinnedCell),
+           site.warrior == selectedWarrior, site.line == line {
+            return pinnedCell
+        }
+        for (offset, sourceLine) in assembled.sourceLines.enumerated() where sourceLine == line {
+            let address = config.norm(load + offset)
+            if originalCodeOwner(of: address) == selectedWarrior { return address }
+        }
+        return nil
     }
 
     /// Parse a single Redcode instruction line (the poke editor).
     public func parseInstruction(_ text: String) -> Result<Instruction, ParseFailure> {
-        let result = Assembler.assemble(text, config: config, warriorCount: slots.count)
+        let result = Assembler.assemble(
+            text, config: config, warriorCount: slots.count, rounds: replay?.rounds ?? 1)
         guard let warrior = result.warrior, warrior.code.count == 1 else {
             let message = result.errors.first?.message ?? "must be exactly one instruction"
             return .failure(ParseFailure(message: message))
@@ -1111,8 +1174,8 @@ public final class BattleSession {
         return .success(warrior.code[0])
     }
 
-    private func buildPostMortem(warrior: WarriorID) {
-        let fatalStep = position - 1
+    private func buildPostMortem(warrior: WarriorID, fatalStep: Int) {
+        guard postMortem?.fatalStep != fatalStep else { return }
         guard fatalStep >= 0, fatalStep < recorder.records.count else { return }
         let fatal = recorder.records[fatalStep]
         var fatalPC = fatal.pc
@@ -1194,7 +1257,6 @@ public final class BattleSession {
             hijackStep: hijackStep, hijackedBy: hijackedBy,
             hijackPokedStep: hijackPokedStep,
             trail: trail.reversed())
-        inspectorTab = .postMortem
     }
 
     // MARK: - Movement internals
@@ -1268,15 +1330,16 @@ public final class BattleSession {
                 // engine cycle names the next turn, including a rotated start.
                 let reached = pauseAtCycle.map { viewedCycle >= $0 } ?? false
                 if reached { pauseAtCycle = nil }
-                if pauseOnElimination, engine!.aliveCount < aliveBefore {
-                    var eliminated: WarriorID? = nil
-                    for event in record.events {
-                        if case .warriorEliminated(let warrior, _) = event { eliminated = warrior }
+                if engine!.aliveCount < aliveBefore {
+                    // "Pause on elimination" controls playback and focus.
+                    // The inspector still needs the explanation when off.
+                    buildPostMortem(warrior: record.warrior, fatalStep: position - 1)
+                    if pauseOnElimination {
+                        inspectorTab = .postMortem
+                        cancelRun()
+                        phase = .paused
+                        break
                     }
-                    cancelRun()
-                    phase = .paused
-                    if let eliminated { buildPostMortem(warrior: eliminated) }
-                    break
                 }
                 if watchActive {
                     var hit: Int? = nil
@@ -1436,7 +1499,8 @@ public final class BattleSession {
         runTask = nil
     }
 
-    private func tickFrame() {
+    // A single playback tick, also used for frame-accurate preview captures.
+    func tickFrame() {
         guard engine != nil else { return }
         var batch: [StepRecord] = []
         if let speed = Self.speedDetents[speedIndex] {
