@@ -13,16 +13,25 @@ public struct InspectorPane: View {
         self.session = session
     }
 
+    private var tabs: some View {
+        Picker("Inspector", selection: $session.inspectorTab) {
+            Text("Cell").tag(BattleSession.InspectorTab.cell)
+            Text("Watch").tag(BattleSession.InspectorTab.watch)
+            Text("Warriors").tag(BattleSession.InspectorTab.warrior)
+            Text("Why it died").tag(BattleSession.InspectorTab.postMortem)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
-            Picker("Inspector", selection: $session.inspectorTab) {
-                Text("Cell").tag(BattleSession.InspectorTab.cell)
-                Text("Watch").tag(BattleSession.InspectorTab.watch)
-                Text("Warriors").tag(BattleSession.InspectorTab.warrior)
-                Text("Why it died").tag(BattleSession.InspectorTab.postMortem)
+            // The native four-way control can require 370 pt before padding.
+            // If it forces the vertical split wider, both panes get clipped.
+            ViewThatFits(in: .horizontal) {
+                tabs.fixedSize()
+                tabs.controlSize(.small).fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .padding(8)
             .help("Cell · Watch · Warriors · Why it died")
             Divider()

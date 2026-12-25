@@ -656,6 +656,17 @@ struct GuideDetail: View {
             the operand #2*dist means #2*2+3, which gives 7. Write dist EQU \
             (2+3) to get 10.
 
+            Try these three lines in a new warrior, then choose Assembled.
+
+            i FOR 3
+            cell&i DAT #i, #CURLINE
+            ROF
+
+            The counter starts at 1. CURLINE starts at 0 and counts earlier \
+            instructions. The labels become cell01, cell02 and cell03. \
+            Change 3 to 4 to add a cell. A zero count skips the block. \
+            The battle’s length limit still applies.
+
             After an elimination, Why it died shows the cause, the \
             victim's final trail, who last wrote to the fatal cell — and, \
             when the victim was steered into its death by an overwritten \

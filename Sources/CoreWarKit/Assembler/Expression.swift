@@ -209,25 +209,38 @@ struct EvalContext {
     let predefined: [String: Int]
     let currentOffset: Int
     let labelsAreRelative: Bool
+    let counters: [String: Int]
+    let work: ExpressionWork
+}
+
+/// Bound cumulative substitution as well as each expression. A short nested
+/// loop can otherwise request thousands of individually legal EQU expansions.
+final class ExpressionWork {
+    var remaining = 1_048_576
 }
 
 /// pMARS substitutes an expression EQU as text. Inserting a pre-parsed
 /// subtree instead would silently add parentheses around every definition.
 /// Cap work *during* expansion, before a cycle or doubling chain can grow.
-private func expandedExpression(_ source: String, definitions: [String: String]) throws -> String {
-    guard !definitions.isEmpty else { return source }
+func expandedExpression(_ source: String, ctx: EvalContext) throws -> String {
     var result = ""
     var budget = 16_384
-    func append(_ text: String, depth: Int) throws {
-        guard depth < 64, text.utf8.count <= budget else {
+    func append(_ raw: String, depth: Int) throws {
+        guard depth < 64, raw.utf8.count <= budget else {
             throw ExpressionError(message: "expression too complex or circular EQU definition")
         }
-        budget -= text.utf8.count
+        let text = Repetition.substitute(raw, counters: ctx.counters)
+        let cost = max(raw.utf8.count, text.utf8.count)
+        guard cost <= budget, cost <= ctx.work.remaining else {
+            throw ExpressionError(message: "expression expansion limit exceeded")
+        }
+        budget -= cost
+        ctx.work.remaining -= cost
         var rest = text[...]
         while let first = rest.first {
             if first.isLetter || first == "_" {
                 let token = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
-                if let definition = definitions[String(token)] {
+                if let definition = ctx.equs[String(token)] {
                     try append(definition, depth: depth + 1)
                 } else {
                     result.append(contentsOf: token)
@@ -243,7 +256,11 @@ private func expandedExpression(_ source: String, definitions: [String: String])
 }
 
 func evaluate(_ source: String, _ ctx: EvalContext) throws -> Int {
-    let root = try ExpressionParser.parse(expandedExpression(source, definitions: ctx.equs))
+    try evaluateExpanded(expandedExpression(source, ctx: ctx), ctx)
+}
+
+func evaluateExpanded(_ source: String, _ ctx: EvalContext) throws -> Int {
+    let root = try ExpressionParser.parse(source)
     var remaining = 4096
     func checked(_ result: (partialValue: Int, overflow: Bool)) throws -> Int {
         guard !result.overflow else { throw ExpressionError(message: "integer overflow in expression") }
@@ -267,6 +284,7 @@ func evaluate(_ source: String, _ ctx: EvalContext) throws -> Int {
             if let offset = ctx.labels[name] {
                 return ctx.labelsAreRelative ? offset - ctx.currentOffset : offset
             }
+            if name == "CURLINE" { return ctx.currentOffset }
             if let value = ctx.predefined[name] {
                 return value
             }

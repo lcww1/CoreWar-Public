@@ -46,15 +46,29 @@ import CoreWarUI
         ADD #10-dist,0
         END 0
         """
-        for source in Library.entries.map(\.source) + [precedence] {
+        let loops = [
+            "I for 2\nMOV.I #I,1\nrof",
+            "dat 0\nfor MAXLENGTH-CURLINE\ndat #CURLINE\nrof",
+            "n equ 1+2\nx for n\ndat #x, #x*2\nrof",
+            "i for 2\nj for i\np&i&j:dat i,j\nrof\nrof\njmp p0201",
+            "for 0\n;assert 0\nfor 4\ninvalid!\nrof\nrof\njmp 0",
+            "for -1\ndat 1\nrof\nfor CORESIZE==8000\njmp 0\nrof",
+            "org hit02\nbase i for 3\nhit&i mov #i,base\nrof",
+            "k01 equ #3\nk02 equ <9\nt equ k&i\ni for 2\nmov t,0\nrof",
+            "dat 0\ni\nfor 2\ndat i\nrof\norg CURLINE-1",
+            "dat 0\na dat 1\nfor -a\ndat 2\nrof",
+            "x equ i+CURLINE\ni for 3\ndat x\nrof"
+        ].map { ";redcode-94\n;assert 1\n" + $0 + "\n" }
+        for source in Library.entries.map(\.source) + [precedence] + loops {
             try Data(source.utf8).write(to: file)
             let output = try runPMARS(["-A", file.path], in: directory)
             let listing = output.split(whereSeparator: \.isNewline)
                 .drop(while: { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("ORG") })
-            let actual = try Assembler.assembleOrThrow(source, config: .standard)
+            try #require(!listing.isEmpty, "pMARS produced no listing for \(source)")
+            let actual = try Assembler.assembleOrThrow(source, config: .standard, warriorCount: 1)
             let expected = try Assembler.assembleOrThrow(listing.joined(separator: "\n"), config: .standard)
-            #expect(actual.orgOffset == expected.orgOffset, "\(actual.displayName)")
-            #expect(actual.code == expected.code, "\(actual.displayName)")
+            #expect(actual.orgOffset == expected.orgOffset, "\(source)")
+            #expect(actual.code == expected.code, "\(source)")
         }
     }
 
@@ -103,6 +117,22 @@ import CoreWarUI
                 }
             }
         }
+
+        // Each branch has a different outcome against a stationary opponent.
+        // pMARS varies placement in matches, so keep all accesses local.
+        let conditional = """
+        ;redcode-94
+        ;assert WARRIORS == 2
+        for ROUNDS > 1
+        jmp 0
+        rof
+        dat 0
+        """
+        for rounds in [1, 3] {
+            try compare(conditional, "jmp 0", .tiny, distance: 300, rounds: rounds)
+        }
+        let indexed = "org go03\ni for 3\ngo&i jmp go&i\nrof\n"
+        try compare(indexed, "dat 0", .standard, distance: 4000)
 
         // Rotate the two seed-42 lesson placements together so W1 is at zero.
         for stride in [4, 5] {

@@ -186,7 +186,24 @@ Change just the header to `;redcode-94` and reassemble. The new CMP skips on equ
 | `;redcode-88` | Restricted mnemonics and addressing, translated for the same engine. |
 | `;redcode-84` | Historical adapter with CMP skipping on inequality, DJZ and JMG. Arithmetic still operates on fields. pMARS has no direct DJZ or JMG opcode. |
 
-Only single-line expression definitions with EQU are supported. Substitution happens before arithmetic. With `dist EQU 2+3`, the operand `#2*dist` gives 7. Use `dist EQU (2+3)` to get 10. FOR, ROF and shared P-space via PIN are unavailable.
+EQU accepts a single-line expression or operand. Substitution happens before arithmetic. With `dist EQU 2+3`, the operand `#2*dist` gives 7. Use `dist EQU (2+3)` to get 10. Shared P-space via PIN is unavailable.
+
+### Repeat instructions with FOR and ROF
+
+Paste this into a new warrior. Choose **Assembled** and look for three data cells followed by one jump.
+
+```redcode
+;name Numbered cells
+ORG spin
+i FOR 3
+cell&i DAT #i, #CURLINE
+ROF
+spin JMP spin
+```
+
+The counter `i` starts at 1. The names become `cell01`, `cell02` and `cell03`. The second field counts earlier instructions, starting at 0. Change 3 to 0 to leave just the jump. The **Source** view keeps your loop intact. Several cells can point back to the same source line.
+
+Use earlier labels and definitions in a repeat count. A condition such as `FOR CORESIZE == 8000` emits its body once when true and skips it when false. Put file headers above the loop. The assembler limits nesting to 16 levels, each count to 1,024 and the whole expansion to 8,192 visits or 512 KiB of line content. The battle’s warrior length limit still applies.
 
 ## Warrior credits
 

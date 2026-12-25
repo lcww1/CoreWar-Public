@@ -98,4 +98,61 @@ struct DisplayTests {
             }
         }
     }
+
+    // Reproduce the complete split hierarchy, including the finished battle.
+    @Test func rightPanelAfterSeekerBattle() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = BattleSession(containerDirectory: root)
+        session.bootstrapWorkspace()
+        session.seed = 3
+        session.loadPair(try #require(Library.entry("seeker")), try #require(Library.entry("mice")))
+        let defaults = try #require(UserDefaults(suiteName: root.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: root.lastPathComponent) }
+        defaults.set(true, forKey: "hintSeen")
+        let host = NSHostingView(rootView: ContentView(session: session).defaultAppStorage(defaults))
+        let frame = NSRect(x: 0, y: 0, width: 1463, height: 907)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        host.frame = frame
+        func settle() async throws {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(60))
+            host.layoutSubtreeIfNeeded()
+        }
+        try await settle()
+        func all(_ v: NSView) -> [NSView] {
+            [v] + (v is NSScrollView ? [] : v.subviews.flatMap(all))
+        }
+        let split = try #require(all(host).compactMap { $0 as? NSSplitView }.first(where: { $0.isVertical }))
+        for _ in 0..<6993 { session.stepCycle() }
+        session.roundEndAcknowledged = true
+        try #require(session.totalSteps == 13985)
+        for width: CGFloat in [360, 430, 560, 360] {
+            split.setPosition(315, ofDividerAt: 0)
+            split.setPosition(frame.width - width - split.dividerThickness, ofDividerAt: 1)
+            for tab in [BattleSession.InspectorTab.cell, .watch, .warrior, .postMortem, .warrior] {
+                session.inspectorTab = tab
+                session.showAssembledView = tab == .watch || tab == .postMortem
+                try await settle()
+                let panel = try #require(split.arrangedSubviews.last)
+                let children = all(panel)
+                let pickers = children.compactMap { $0 as? NSSegmentedControl }
+                let save = try #require(children.first { $0 is NSButton && !($0 is NSPopUpButton) })
+                let editor = try #require(pickers.first { $0.segmentCount == 2 })
+                let inspector = try #require(pickers.first { $0.segmentCount == 4 })
+                func box(_ child: NSView) -> CGRect { child.convert(child.bounds, to: panel) }
+                #expect(abs(panel.bounds.width - width) <= 1)
+                #expect(box(save).maxX + 6 <= box(editor).minX)
+                for picker in [editor, inspector] {
+                    #expect(box(picker).minX >= 4)
+                    #expect(box(picker).maxX <= panel.bounds.width - 4)
+                    #expect(box(picker).width >= picker.intrinsicContentSize.width)
+                }
+                for child in children where child is NSSplitView || child is NSScrollView {
+                    #expect(box(child).minX >= 0 && box(child).maxX <= panel.bounds.width)
+                }
+            }
+        }
+    }
 }

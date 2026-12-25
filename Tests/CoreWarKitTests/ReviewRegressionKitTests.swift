@@ -172,7 +172,7 @@ import CoreWarKit
         #expect(next.startingSlot == 1)
     }
 
-    @Test func unsupportedDirectivesProduceSpecificDiagnostics() {
+    @Test func invalidDirectivesProduceSpecificDiagnostics() {
         for (line, directive) in [("count FOR 3", "FOR"), ("ROF", "ROF"), ("PIN 2", "PIN"),
                                   ("EQU 2", "Multiline EQU")] {
             let result = Assembler.assemble("k EQU 1\n\(line)\nJMP 0", config: .standard)

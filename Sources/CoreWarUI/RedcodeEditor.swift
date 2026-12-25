@@ -162,7 +162,7 @@ enum RedcodeHighlighter {
         "DJN", "SPL", "SEQ", "SNE", "SLT", "CMP", "NOP", "LDP", "STP",
         "DJZ", "JMG",  // Dewdney 1984 historicals
     ]
-    private static let pseudoOps: Set<String> = ["ORG", "END", "EQU"]
+    private static let pseudoOps: Set<String> = ["ORG", "END", "EQU", "FOR", "ROF"]
     private static let modeSigils = Set("#$*@{<}>")
 
     /// Character range of a 1-based line; nil when the line is beyond the

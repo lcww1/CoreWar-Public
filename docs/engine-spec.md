@@ -199,10 +199,12 @@ Pipeline: **lex → parse → substitute `EQU` → evaluate expressions → reso
 
 - **Syntax:** one instruction per line; `; comment`; labels (leading identifier); operands comma-separated; missing B-operand completed per standard convention (V9 — e.g., `JMP 5` → B becomes `$0`; `DAT 5` → the given operand lands in the B-field with A `#0`).
 - Opcodes, modes, modifiers and pseudo-ops ignore case. Labels and EQU names are case-sensitive and share a namespace.
-- **Pseudo-ops:** `ORG expr` (also `END expr`), `EQU` (single-line), `END`. `FOR/ROF` macros: out of scope v1 (§12).
-- **Expressions** support checked integer arithmetic, labels as relative offsets, comparisons and logical operators, including grouped assertions. Overflow and division by zero produce line diagnostics. Expression EQU definitions expand as text before parsing. Only explicit parentheses group their terms. Expansion is limited to 64 levels and 16,384 cumulative input bytes per expression. The parser limits nesting to 64 and unary or primary terms to 256. Evaluation limits depth to 64 and visits to 4,096 per expression.
-- The last ORG sets the entry point. END can supply it if ORG is absent or resolves to zero. END terminates the metadata scan as well as assembly. An assertion must start a comment-only line.
-- **Predefined symbols** include `CORESIZE, MAXPROCESSES, MAXCYCLES, MAXLENGTH, MINDISTANCE, PSPACESIZE, VERSION, WARRIORS, ROUNDS`. A match assembles with its chosen round count. The single-battle editor uses one round.
+- The assembler accepts `ORG expr`, `END [expr]`, single-line `EQU` expressions or operands, and nested `FOR expr` … `ROF` blocks.
+- FOR evaluates its count at the point of use. Earlier labels are relative, and earlier definitions, battle constants and enclosing counters are available. The last preceding label is the optional counter. It runs from 1 through the count and joins names with `&` using at least two digits. Nonpositive counts skip the entire block including assertions. An active END stops assembly. Header metadata belongs outside blocks.
+- The assembler permits up to 16 nested levels and 1,024 iterations per block. All blocks share 8,192 body line visits and 512 KiB of visited UTF-8 line content, including skipped text and closing directives. The warrior length limit still applies. Diagnostics and emitted instructions retain original source line numbers.
+- **Expressions** support checked integer arithmetic, labels as relative offsets, comparisons and logical operators, including grouped assertions. Overflow and division by zero produce line diagnostics. Expression EQU definitions expand as text before parsing. Only explicit parentheses group their terms. Expansion is limited to 64 levels and 16,384 cumulative input bytes per expression, with a 1 MiB substitution budget across the assembly. The parser limits nesting to 64 and unary or primary terms to 256. Evaluation limits depth to 64 and visits to 4,096 per expression.
+- The last ORG sets the entry point. END can supply it if ORG is absent or resolves to zero. A top-level END terminates the metadata scan as well as assembly. An assertion must start a comment-only line.
+- **Predefined symbols** include `CORESIZE, MAXPROCESSES, MAXCYCLES, MAXLENGTH, MINDISTANCE, PSPACESIZE, VERSION, WARRIORS, ROUNDS`. `CURLINE` counts the instructions emitted so far, starting at zero. A match assembles with its chosen round count. The single-battle editor uses one round.
 - **`;assert expr`** — evaluated at load time against the battle config; failure blocks loading with a clear message. Essential for core-size-portable warriors (e.g., `;assert CORESIZE % 4 == 0`).
 - **Metadata comments** parsed for display: `;redcode(-88|-94)?`, `;name`, `;author`, `;strategy` (multi-line accumulate).
 - **Errors** carry line/column and message; multiple errors reported per pass where possible (the editor shows them inline).
@@ -273,7 +275,7 @@ The CLI and UI both use [MatchRunner](../Sources/CoreWarKit/MatchRunner.swift). 
 
 ## 12. Out of scope for v1 (explicitly)
 
-Read/write limits (`readLimit`/`writeLimit`), `PIN`/shared P-space, `FOR/ROF` macros, evolver-generated warriors, custom core background fill, multi-warrior scoring formulas (coordinator reports raw win/tie/loss tallies; formulas are presentation).
+Read/write limits (`readLimit`/`writeLimit`), `PIN`/shared P-space, evolver-generated warriors, custom core background fill, multi-warrior scoring formulas (coordinator reports raw win/tie/loss tallies; formulas are presentation).
 
 ## 13. Verification register — RESOLVED (v0.5, empirically vs pMARS 0.9.2)
 

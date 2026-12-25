@@ -1,5 +1,5 @@
 /// Two-pass Redcode assembler per engine-spec.md §7.
-/// Pipeline: parse lines → collect labels/EQUs (pass A) → evaluate & emit (pass B)
+/// Pipeline: expand FOR blocks and collect labels/EQUs (pass A) → evaluate & emit (pass B)
 /// → dialect validation. Assembly is config-dependent (CORESIZE etc., mod-M
 /// normalization), so it happens at battle-load time.
 
@@ -57,19 +57,20 @@ public enum Assembler {
         return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
     }
 
-    /// Metadata drives dialect selection before the main parse. Stop at the
-    /// same END directive, including labels, but never at an inline comment.
-    private static func endsWarrior(_ line: String) -> Bool {
+    /// Structural directives are also needed when skipping arbitrary text.
+    /// Ignore inline comments and stop before operands, even in dead blocks.
+    private static func directive(_ line: String) -> String? {
         let code = line.prefix { $0 != ";" }
-        guard code.range(of: "END", options: .caseInsensitive) != nil else { return false }
-        for token in code.split(whereSeparator: \.isWhitespace) {
+        var scanner = LineScanner(String(code))
+        while let token = scanner.peekWord() {
             let word = token.uppercased()
-            if word == "END" { return true }
-            if word == "ORG" || word == "EQU" || Opcode.parse(word) != nil { return false }
-            let label = token.hasSuffix(":") ? token.dropLast() : token
-            if !isValidIdentifier(String(label)) { return false }
+            if ["FOR", "ROF", "END"].contains(word) { return word }
+            if ["ORG", "EQU", "PIN"].contains(word) || Opcode.parse(word) != nil { return nil }
+            let label = token.hasSuffix(":") ? String(token.dropLast()) : token
+            guard isValidIdentifier(label) || label.contains("&") else { return nil }
+            scanner.consumeWord()
         }
-        return false
+        return nil
     }
 
     /// Scan only the metadata comments (no full assembly) — drives header-based
@@ -77,12 +78,18 @@ public enum Assembler {
     public static func scanMetadata(_ source: String) -> WarriorMetadata {
         var meta = WarriorMetadata()
         var strategy: [String] = []
+        // Headers describe the entire file, independent of battle settings.
+        var depth = 0
         for rawLine in sourceLines(source) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard line.hasPrefix(";") else {
-                if endsWarrior(line) { break }
+                let op = directive(line)
+                if op == "FOR" { depth += 1 }
+                if op == "ROF" { depth = max(0, depth - 1) }
+                if op == "END" && depth == 0 { break }
                 continue
             }
+            guard depth == 0 else { continue }
             let body = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
             let lowered = body.lowercased()
             let key = lowered.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
@@ -131,24 +138,58 @@ public enum Assembler {
         enum ParsedLine {
             case instruction(
                 line: Int, opcode: Opcode, mnemonic: String, modifier: Modifier?,
-                operands: [(mode: AddressMode?, expr: String)])
+                operands: [String])
             case start(line: Int, directive: String, expr: String)
         }
 
         // Defer expression parsing so even forward EQU references expand
         // before precedence is determined.
-        var parsed: [ParsedLine] = []
+        struct Location {
+            let offset: Int
+            let counters: [String: Int]
+        }
+        var parsed: [(ParsedLine, Location)] = []
         var labels: [String: Int] = [:]
         var equs: [String: String] = [:]
-        var asserts: [(line: Int, expr: String)] = []
+        var asserts: [(line: Int, expr: String, location: Location)] = []
         var instructionCount = 0
         var ended = false
 
         let lines = Self.sourceLines(source).map(String.init)
 
-        for (index, rawLine) in lines.enumerated() {
-            guard !ended else { break }
-            let lineNo = index + 1
+        let predefined = predefinedSymbols(config: config, warriorCount: warriorCount, rounds: rounds)
+        var loops = Repetition()
+        var pending: [(name: String, line: Int)] = []
+        var next = 0
+        let work = ExpressionWork()
+        func context(_ location: Location, relative: Bool) -> EvalContext {
+            EvalContext(labels: labels, equs: equs, predefined: predefined,
+                        currentOffset: location.offset, labelsAreRelative: relative,
+                        counters: location.counters, work: work)
+        }
+        func commit(_ name: String, line: Int) {
+            if labels[name] != nil || equs[name] != nil {
+                fail(line, "duplicate label '\(name)'")
+            } else {
+                labels[name] = instructionCount
+            }
+        }
+
+        while !ended && next < lines.count {
+            let rawLine = lines[next]
+            next += 1
+            let lineNo = next
+            let location = Location(offset: instructionCount, counters: loops.counters)
+            do {
+                try loops.charge(rawLine)
+                if loops.skipping {
+                    try loops.skip(directive(rawLine))
+                    continue
+                }
+            } catch {
+                fail(lineNo, error.message)
+                return AssemblyResult(warrior: nil, diagnostics: diagnostics)
+            }
 
             // Split code from comment; capture ;assert.
             var codePart = rawLine
@@ -157,8 +198,8 @@ public enum Assembler {
                     .trimmingCharacters(in: .whitespaces)
                 let key = comment.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
                 if rawLine[..<semicolon].allSatisfy(\.isWhitespace), key.lowercased() == "assert" {
-                    let exprText = String(comment.dropFirst(key.count))
-                    asserts.append((lineNo, exprText))
+                    let exprText = String(comment.dropFirst(key.count).prefix { $0 != ";" })
+                    asserts.append((lineNo, exprText, location))
                 }
                 codePart = String(rawLine[..<semicolon])
             }
@@ -166,7 +207,7 @@ public enum Assembler {
             guard !code.isEmpty else { continue }
 
             // Tokenize the leading words to peel off labels.
-            var scanner = LineScanner(code)
+            var scanner = LineScanner(Repetition.substitute(code, counters: loops.counters))
             var lineLabels: [String] = []
             var opcodeToken: String? = nil
 
@@ -175,12 +216,12 @@ public enum Assembler {
                 let baseOpcode = upper.split(separator: ".").first.map(String.init) ?? upper
                 // Dialect-aware so token recognition has one rule (today the
                 // overload never changes nil-ness, but keep them in lockstep).
-                if Opcode.parse(baseOpcode, dialect: effectiveDialect) != nil || ["ORG", "END", "EQU"].contains(upper) {
+                if Opcode.parse(baseOpcode, dialect: effectiveDialect) != nil || ["ORG", "END", "EQU", "FOR", "ROF"].contains(upper) {
                     opcodeToken = word
                     scanner.consumeWord()
                     break
                 }
-                if ["FOR", "ROF", "PIN"].contains(upper) {
+                if upper == "PIN" {
                     fail(lineNo, "\(upper) is not supported by this assembler")
                     break
                 }
@@ -199,31 +240,50 @@ public enum Assembler {
                 }
             }
 
-            // Register labels at the current instruction offset.
-            func commitLabels() {
-                for label in lineLabels {
-                    if labels[label] != nil || equs[label] != nil {
-                        fail(lineNo, "duplicate label '\(label)'")
-                    } else {
-                        labels[label] = instructionCount
-                    }
-                }
-            }
-
+            // A counter may be the last label on the preceding line.
             guard let opToken = opcodeToken else {
-                // Label-only line (labels attach to the next instruction).
-                commitLabels()
+                pending += lineLabels.map { ($0, lineNo) }
                 continue
+            }
+            var counter: String?
+            if opToken.uppercased() == "FOR" {
+                counter = lineLabels.popLast() ?? pending.popLast()?.name
+            }
+            for label in pending { commit(label.name, line: label.line) }
+            pending.removeAll(keepingCapacity: true)
+            func commitLabels() {
+                for label in lineLabels { commit(label, line: lineNo) }
             }
 
             let rest = scanner.remainder().trimmingCharacters(in: .whitespaces)
             let upperOp = opToken.uppercased()
 
             switch upperOp {
+            case "FOR", "ROF":
+                commitLabels()
+                do {
+                    if upperOp == "ROF" {
+                        try loops.finish(next: &next)
+                    } else {
+                        if let name = counter, labels[name] != nil || equs[name] != nil ||
+                            predefined[name] != nil || name == "CURLINE" {
+                            throw ExpressionError(message: "duplicate counter '\(name)'")
+                        }
+                        let count = try evaluate(rest, context(location, relative: true))
+                        try loops.begin(line: lineNo, counter: counter, count: count)
+                    }
+                } catch let error as ExpressionError {
+                    fail(lineNo, "\(upperOp): \(error.message)")
+                    return AssemblyResult(warrior: nil, diagnostics: diagnostics)
+                } catch {
+                    fail(lineNo, "FOR: invalid expression")
+                    return AssemblyResult(warrior: nil, diagnostics: diagnostics)
+                }
+
             case "ORG", "END":
                 commitLabels()
                 if !rest.isEmpty {
-                    parsed.append(.start(line: lineNo, directive: upperOp, expr: rest))
+                    parsed.append((.start(line: lineNo, directive: upperOp, expr: rest), location))
                 } else if upperOp == "ORG" {
                     fail(lineNo, "ORG requires an operand")
                 }
@@ -246,7 +306,11 @@ public enum Assembler {
                 do {
                     // Validate even unused definitions, but preserve grouping
                     // exactly as typed for substitution at the use site.
-                    _ = try ExpressionParser.parse(rest)
+                    // Validate concatenated names with a placeholder. Actual
+                    // counter bindings belong to each use site.
+                    let body = rest.first.flatMap(AddressMode.parse) == nil ? rest : String(rest.dropFirst())
+                    _ = try ExpressionParser.parse(body.replacingOccurrences(
+                        of: #"(?<=[\w])&(?=[A-Za-z_])"#, with: "_", options: .regularExpression))
                     equs[name] = rest
                 } catch let e as ExpressionError {
                     fail(lineNo, "EQU: \(e.message)")
@@ -273,7 +337,7 @@ public enum Assembler {
                     continue
                 }
 
-                var operands: [(mode: AddressMode?, expr: String)] = []
+                var operands: [String] = []
                 var operandError = false
                 if !rest.isEmpty {
                     let fields = rest.split(separator: ",", omittingEmptySubsequences: false)
@@ -288,38 +352,30 @@ public enum Assembler {
                             operandError = true
                             break
                         }
-                        var mode: AddressMode? = nil
-                        var exprText = field
-                        if let first = field.first, let m = AddressMode.parse(first) {
-                            // '-' can't open a mode: not a mode sigil, so no ambiguity.
-                            mode = m
-                            exprText = String(field.dropFirst())
-                        }
-                        operands.append((mode, exprText))
+                        operands.append(field)
                     }
                 }
                 guard !operandError else { continue }
-                parsed.append(.instruction(
+                parsed.append((.instruction(
                     line: lineNo, opcode: opcode, mnemonic: parts[0],
-                    modifier: modifier, operands: operands))
+                    modifier: modifier, operands: operands), location))
                 instructionCount += 1
+                if loops.openLine != nil && instructionCount > config.maxLength {
+                    fail(lineNo, "FOR exceeds the warrior limit (max length is \(config.maxLength))")
+                    return AssemblyResult(warrior: nil, diagnostics: diagnostics)
+                }
             }
         }
 
+        for label in pending { commit(label.name, line: label.line) }
+        if !ended, let line = loops.openLine { fail(line, "FOR without a matching ROF") }
+
         // ---- Pass B: evaluate & emit --------------------------------------
-
-        let predefined = predefinedSymbols(config: config, warriorCount: warriorCount, rounds: rounds)
-
-        func context(offset: Int, relative: Bool) -> EvalContext {
-            EvalContext(
-                labels: labels, equs: equs, predefined: predefined,
-                currentOffset: offset, labelsAreRelative: relative)
-        }
 
         // ;assert — labels resolve absolute; failure blocks loading (spec §7).
         for entry in asserts {
             do {
-                let value = try evaluate(entry.expr, context(offset: 0, relative: false))
+                let value = try evaluate(entry.expr, context(entry.location, relative: false))
                 if value == 0 {
                     fail(entry.line, ";assert failed for this configuration (core size \(config.coreSize))")
                 }
@@ -339,13 +395,13 @@ public enum Assembler {
         var orgOffset = 0
         var sawOrg = false
 
-        for record in parsed {
+        for (record, location) in parsed {
             switch record {
             case .start(let line, let directive, let expr):
                 do {
                     // pMARS 0.9.4 uses an END operand only when the last ORG
                     // resolved to zero or was absent. Still validate the operand.
-                    let offset = try evaluate(expr, context(offset: 0, relative: false))
+                    let offset = try evaluate(expr, context(location, relative: false))
                     if directive == "ORG" {
                         if sawOrg { warn(line, "multiple ORG directives; last one wins") }
                         sawOrg = true
@@ -362,7 +418,6 @@ public enum Assembler {
                 }
 
             case .instruction(let line, let opcode, let mnemonic, let explicitModifier, let operands):
-                let offset = code.count
 
                 // Missing-operand completion (V9 confirmed): single-operand
                 // forms are legal ONLY for DAT/JMP/SPL/NOP. DAT's operand
@@ -370,11 +425,8 @@ public enum Assembler {
                 // operands always default to '$' — no dialect coercion (the
                 // '88 validity check then rejects direct DAT operands, as
                 // pMARS does).
-                var aMode: AddressMode
-                var aExpr: String
-                var bMode: AddressMode
-                var bExpr: String
-
+                let a: String
+                let b: String
                 switch operands.count {
                 case 0:
                     fail(line, "\(mnemonic) requires operands")
@@ -384,29 +436,27 @@ public enum Assembler {
                         fail(line, "\(mnemonic) requires two operands (the single-operand form is only legal for DAT, JMP, SPL, NOP)")
                         continue
                     }
-                    if opcode == .dat {
-                        aMode = .immediate
-                        aExpr = "0"
-                        bMode = operands[0].mode ?? .direct
-                        bExpr = operands[0].expr
-                    } else {
-                        aMode = operands[0].mode ?? .direct
-                        aExpr = operands[0].expr
-                        bMode = .direct
-                        bExpr = "0"
-                    }
+                    a = opcode == .dat ? "#0" : operands[0]
+                    b = opcode == .dat ? operands[0] : "$0"
                 default:
-                    aMode = operands[0].mode ?? .direct
-                    aExpr = operands[0].expr
-                    bMode = operands[1].mode ?? .direct
-                    bExpr = operands[1].expr
+                    a = operands[0]
+                    b = operands[1]
                 }
 
-                var aValue = 0
-                var bValue = 0
+                // An EQU may provide the addressing mode as well as the
+                // expression. Determine it after substitution, exactly once.
+                let ctx = context(location, relative: true)
+                func operand(_ field: String) throws -> (AddressMode, Int) {
+                    var text = try expandedExpression(field, ctx: ctx)
+                    let mode = text.first.flatMap(AddressMode.parse)
+                    if mode != nil { text.removeFirst() }
+                    return (mode ?? .direct, config.norm(try evaluateExpanded(text, ctx)))
+                }
+                let aMode, bMode: AddressMode
+                let aValue, bValue: Int
                 do {
-                    aValue = config.norm(try evaluate(aExpr, context(offset: offset, relative: true)))
-                    bValue = config.norm(try evaluate(bExpr, context(offset: offset, relative: true)))
+                    (aMode, aValue) = try operand(a)
+                    (bMode, bValue) = try operand(b)
                 } catch let e as ExpressionError {
                     fail(line, e.message)
                     continue
@@ -541,7 +591,10 @@ private struct LineScanner {
         while i < chars.count, chars[i].isWhitespace { i += 1 }
         guard i < chars.count else { return nil }
         var j = i
-        while j < chars.count, !chars[j].isWhitespace { j += 1 }
+        while j < chars.count, !chars[j].isWhitespace {
+            j += 1
+            if chars[j - 1] == ":" { break }
+        }
         return (i, j)
     }
 
