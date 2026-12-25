@@ -1,0 +1,143 @@
+import Foundation
+import Testing
+import CoreWarKit
+import CoreWarUI
+
+/// Optional external oracle. Set PMARS to the absolute path of a local pMARS
+/// command-line binary. Nothing is downloaded or linked into the application.
+@Suite struct PMARSComparisonTests {
+    private static let executable = ProcessInfo.processInfo.environment["PMARS"]
+
+    private func runPMARS(_ arguments: [String], in directory: URL) throws -> String {
+        let binary = try #require(Self.executable)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: binary)
+        process.currentDirectoryURL = directory
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        try #require(process.terminationStatus == 0, "\(output)")
+        return output
+    }
+
+    /// A duel can mask an incorrect modifier, expression or starting address.
+    /// Compare the assembled fields themselves, including pMARS's signed offsets.
+    @Test(.enabled(if: executable != nil))
+    func assembledListings() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("listing.red")
+        let precedence = """
+        ;redcode-94
+        ;assert 1
+        dist EQU 2+3
+        twice EQU 2*dist
+        grouped EQU (2+3)
+        ORG 1
+        ADD #2*dist,0
+        ADD #2*grouped,0
+        ADD #twice,0
+        ADD #20/dist,0
+        ADD #10-dist,0
+        END 0
+        """
+        for source in Library.entries.map(\.source) + [precedence] {
+            try Data(source.utf8).write(to: file)
+            let output = try runPMARS(["-A", file.path], in: directory)
+            let listing = output.split(whereSeparator: \.isNewline)
+                .drop(while: { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("ORG") })
+            let actual = try Assembler.assembleOrThrow(source, config: .standard)
+            let expected = try Assembler.assembleOrThrow(listing.joined(separator: "\n"), config: .standard)
+            #expect(actual.orgOffset == expected.orgOffset, "\(actual.displayName)")
+            #expect(actual.code == expected.code, "\(actual.displayName)")
+        }
+    }
+
+    @Test(.enabled(if: executable != nil))
+    func fixedPlacementsAndBoundaryCases() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        func compare(_ first: String, _ second: String, _ config: BattleConfig,
+                     distance: Int, rounds: Int = 1) throws {
+            let sources = [first, second]
+            let files = try sources.enumerated().map { i, source in
+                let file = directory.appendingPathComponent("w\(i).red")
+                try Data(source.utf8).write(to: file)
+                return file.path
+            }
+            let output = try runPMARS([
+                "-b", "-s", String(config.coreSize), "-p", String(config.maxProcesses),
+                "-l", String(config.maxLength), "-d", String(config.minSeparation),
+                "-c", String(config.maxCycles), "-F", String(distance), "-r", String(rounds)
+            ] + files, in: directory)
+            let results = try #require(output.split(whereSeparator: \.isNewline)
+                .first { $0.hasPrefix("Results:") }, "\(output)")
+            let expected = results.split(whereSeparator: \.isWhitespace).compactMap { Int($0) }
+            try #require(expected.count == 3)
+
+            let pair = try sources.map {
+                try Assembler.assembleOrThrow($0, config: config, rounds: rounds)
+            }
+            var runner = MatchRunner(warriors: pair, config: config, seed: 42)
+            var counts = [0, 0, 0]
+            for _ in 0..<rounds {
+                let outcome = try runner.nextRound(addresses: [0, distance]).outcome
+                counts[outcome.survivors.count == 1 ? outcome.survivors[0] : 2] += 1
+            }
+            #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
+        }
+
+        for config in [BattleConfig.standard, .tiny] {
+            for distance in [config.minSeparation, config.coreSize / 3, config.coreSize / 2] {
+                for (i, first) in Library.entries.enumerated() {
+                    for second in Library.entries.dropFirst(i + 1) {
+                        try compare(first.source, second.source, config, distance: distance)
+                    }
+                }
+            }
+        }
+
+        // Rotate the two seed-42 lesson placements together so W1 is at zero.
+        for stride in [4, 5] {
+            let dwarf = Scenarios.dwarfSource.replacingOccurrences(of: "#4", with: "#\(stride)")
+            try compare(dwarf, Scenarios.impSource, .standard, distance: 4291 - 3413)
+        }
+
+        // With -r pMARS can vary later placements. These independent timers
+        // have no cross-warrior reads or writes, so only turn order matters.
+        for limit in 1...3 {
+            var config = BattleConfig.standard
+            config.maxCycles = limit
+            let timer = String(repeating: "NOP 0\n", count: limit - 1) + "DAT 0,0"
+            try compare(timer, "JMP 0", config, distance: 4000, rounds: 2)
+        }
+        var config = BattleConfig.standard
+        config.maxCycles = 5
+        // The pointer targets itself. For two-field tests the other field
+        // starts at one so it decrements to zero in both implementations.
+        for (opcode, pointer) in [
+            ("DJN.B $2, >0", "DAT 0,0"), ("DJN.B $2, >3", "DAT 0,0"),
+            ("DJN.A $2, }3", "DAT 0,0"), ("DJN.AB $2, >3", "DAT 0,0"),
+            ("DJN.BA $2, }3", "DAT 0,0"), ("DJN.F $2, >3", "DAT 1,0"),
+            ("DJN.X $2, }3", "DAT 0,1"), ("DJN.I $2, >3", "DAT 1,0")
+        ] {
+            try compare(opcode + "\nDAT 0,0\nJMP 0\n" + pointer, "JMP 0", config, distance: 4000)
+        }
+
+        // Round one ties. Later rounds depend on an explicit STP write
+        // or on the survivor count written by the coordinator into cell 0.
+        config.pspaceEnabled = true
+        config.maxCycles = 10
+        try compare("LDP.AB #3, 1\nJMZ.B 2, #0\nDAT 0,0\nSTP.AB #1, #3\nJMP 0",
+                    "JMP 0", config, distance: 4000, rounds: 3)
+        try compare("LDP.AB #0, 1\nSEQ.B #2, #0\nJMP 0\nDAT 0,0",
+                    "JMP 0", config, distance: 4000, rounds: 3)
+    }
+}

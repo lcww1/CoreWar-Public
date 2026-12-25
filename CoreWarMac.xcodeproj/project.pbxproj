@@ -1,0 +1,395 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		37CC8717C7828F46169C26AC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B4EA9B46B9E950CFEE66A9F9 /* PrivacyInfo.xcprivacy */; };
+		4E8D3103C840FA2B9D131EFF /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 9A209D60D77807C6E1980DE4 /* LICENSE */; };
+		5F6C90B8B1C373D139329D70 /* CoreWarUI in Frameworks */ = {isa = PBXBuildFile; productRef = 611D77E36925380952A5F651 /* CoreWarUI */; };
+		77C8A5A8623C1CF4E77CD7D8 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = E00CA5CA9F91F9CEE8737FAC /* THIRD_PARTY_NOTICES.md */; };
+		88C5D3357639042CC47296DF /* CoreWarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93BCE8808768C68D0ADA94D2 /* CoreWarApp.swift */; };
+		B8A0844213646C3295A3B163 /* Privacy.md in Resources */ = {isa = PBXBuildFile; fileRef = F5A3B067512B9BA565C2D4D0 /* Privacy.md */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		07FF578BA672A0F2605B6857 /* Core War.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Core War.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		213AA471C819137226CA30F9 /* CoreWar.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CoreWar.entitlements; sourceTree = "<group>"; };
+		8D2001687CE68C35253DC7D1 /* CoreWar-Public */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "CoreWar-Public"; path = .; sourceTree = SOURCE_ROOT; };
+		93BCE8808768C68D0ADA94D2 /* CoreWarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreWarApp.swift; sourceTree = "<group>"; };
+		9A209D60D77807C6E1980DE4 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		B4EA9B46B9E950CFEE66A9F9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E00CA5CA9F91F9CEE8737FAC /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
+		F5A3B067512B9BA565C2D4D0 /* Privacy.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Privacy.md; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3712F7F540F6010DDEDA25BA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F6C90B8B1C373D139329D70 /* CoreWarUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		510FDE4991C2D1266F8086F7 /* CoreWarApp */ = {
+			isa = PBXGroup;
+			children = (
+				93BCE8808768C68D0ADA94D2 /* CoreWarApp.swift */,
+			);
+			path = CoreWarApp;
+			sourceTree = "<group>";
+		};
+		913999108567E3486B68A9B0 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				8D2001687CE68C35253DC7D1 /* CoreWar-Public */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		9D5DF2C816BD84C97672C01F = {
+			isa = PBXGroup;
+			children = (
+				9A209D60D77807C6E1980DE4 /* LICENSE */,
+				E00CA5CA9F91F9CEE8737FAC /* THIRD_PARTY_NOTICES.md */,
+				E7EBD9E37F5673C2324D7FFE /* MacApp */,
+				913999108567E3486B68A9B0 /* Packages */,
+				A17FE1D5331B7A579C423EC7 /* Sources */,
+				BF9B7ED574F6BF42A10A04EF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A17FE1D5331B7A579C423EC7 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				510FDE4991C2D1266F8086F7 /* CoreWarApp */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		BF9B7ED574F6BF42A10A04EF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				07FF578BA672A0F2605B6857 /* Core War.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E7EBD9E37F5673C2324D7FFE /* MacApp */ = {
+			isa = PBXGroup;
+			children = (
+				213AA471C819137226CA30F9 /* CoreWar.entitlements */,
+				F5A3B067512B9BA565C2D4D0 /* Privacy.md */,
+				B4EA9B46B9E950CFEE66A9F9 /* PrivacyInfo.xcprivacy */,
+			);
+			path = MacApp;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D7E263CCDCF50504B0942E85 /* CoreWarMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BCCDEDC29FA1AFC7558CF9DB /* Build configuration list for PBXNativeTarget "CoreWarMac" */;
+			buildPhases = (
+				2C6D06AAB41AC692499EFA00 /* Sources */,
+				8BDA1E5EC3FB1A9765306C7E /* Resources */,
+				3712F7F540F6010DDEDA25BA /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CoreWarMac;
+			packageProductDependencies = (
+				611D77E36925380952A5F651 /* CoreWarUI */,
+			);
+			productName = CoreWarMac;
+			productReference = 07FF578BA672A0F2605B6857 /* Core War.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		56F32C09B054CFB6065A52AC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D7E263CCDCF50504B0942E85 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 7E7A676A1FD5D9F6A1E9E812 /* Build configuration list for PBXProject "CoreWarMac" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9D5DF2C816BD84C97672C01F;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				FC9755BF24D5E50AEE4BC053 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BF9B7ED574F6BF42A10A04EF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D7E263CCDCF50504B0942E85 /* CoreWarMac */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8BDA1E5EC3FB1A9765306C7E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E8D3103C840FA2B9D131EFF /* LICENSE in Resources */,
+				B8A0844213646C3295A3B163 /* Privacy.md in Resources */,
+				37CC8717C7828F46169C26AC /* PrivacyInfo.xcprivacy in Resources */,
+				77C8A5A8623C1CF4E77CD7D8 /* THIRD_PARTY_NOTICES.md in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2C6D06AAB41AC692499EFA00 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				88C5D3357639042CC47296DF /* CoreWarApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5717477FBC475964A8F9AB31 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = MacApp/CoreWar.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MacApp/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Core War Lab";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Liam Welsh";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.CoreWarLab;
+				PRODUCT_NAME = "Core War";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) COREWAR_SANDBOX";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		7370A212C0B4A6D6D086B64A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A1DFAA09BB8EE4D39B5A8E68 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C69801F520E9E162515991D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = MacApp/CoreWar.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MacApp/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Core War Lab";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Liam Welsh";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.CoreWarLab;
+				PRODUCT_NAME = "Core War";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) COREWAR_SANDBOX";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7E7A676A1FD5D9F6A1E9E812 /* Build configuration list for PBXProject "CoreWarMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1DFAA09BB8EE4D39B5A8E68 /* Debug */,
+				7370A212C0B4A6D6D086B64A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BCCDEDC29FA1AFC7558CF9DB /* Build configuration list for PBXNativeTarget "CoreWarMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C69801F520E9E162515991D2 /* Debug */,
+				5717477FBC475964A8F9AB31 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		FC9755BF24D5E50AEE4BC053 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		611D77E36925380952A5F651 /* CoreWarUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreWarUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 56F32C09B054CFB6065A52AC /* Project object */;
+}

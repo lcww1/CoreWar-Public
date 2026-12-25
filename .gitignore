@@ -1,0 +1,22 @@
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+.DS_Store
+CoreWar.app/
+/Releases/
+
+# Local automation settings, signing material and distribution outputs.
+/.claude/
+/.codex/
+.env
+.env.*
+*.xcarchive/
+*.xcdistributionlogs/
+*.dSYM/
+*.pkg
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+*.provisionprofile
