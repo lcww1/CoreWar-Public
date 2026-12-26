@@ -1,20 +1,30 @@
-# Core War for Mac · Source edition
+# Core War: Redcode Lab for Mac
 
-This is a learning build with its own sandbox. The official icon, Store
-submission files and production signing configuration are omitted. For a
-fork choose your own bundle identifier, support contact and privacy notice.
-Use the sandboxed Xcode target for a separate workspace.
+**Can a program survive after a rival rewrites its code?** Two tiny programs take turns in a ring of 8,000 memory cells. Imp copies itself one cell ahead. Dwarf lays traps. Predict a move, rewind the three turns that decide the battle, then change one digit.
 
-The original software, project-authored examples and accompanying documentation
-are available under the [MIT licence](LICENSE). Keep that notice with copies
-and substantial portions. See [source credits](THIRD_PARTY_NOTICES.md) for
-the separate historical references.
+**[Try the five-minute browser lesson](https://lcww1.github.io/core-war-support/#lesson)** · [Classroom materials](#teach-the-experiment) · [Build the Mac app](#build-and-test) · [User guide](docs/help.md)
 
-Two programs take turns in a ring of 8,000 memory cells. Imp copies its only instruction one cell ahead. Dwarf drops a stop instruction into every fourth cell. Which one survives?
+[![Watch the 20-second Mac preview. Six replicators leave colourful bands across the memory grid, with process counts charted on the right.](https://lcww1.github.io/core-war-support/media/07-replicators.png)](https://lcww1.github.io/core-war-support/media/Core-War.mp4)
 
-Open **Help → Dwarf vs Imp — Five-Minute Lesson** to predict their first moves and replay the turn that decides the battle. Change a single digit and try again. The practice session leaves the main workspace alone.
+[Watch three battles in 20 seconds](https://lcww1.github.io/core-war-support/media/Core-War.mp4) · [Video description and player](https://lcww1.github.io/core-war-support/#preview) · [All nine screenshots](https://lcww1.github.io/core-war-support/#mac)
 
-[User guide](docs/help.md) · [Warrior credits](docs/help.md#warrior-credits) · [Source edition privacy](MacApp/Privacy.md)
+## Teach the experiment
+
+- **In a browser** — [Dwarf vs Imp](https://lcww1.github.io/core-war-support/#lesson) walks through two recorded runs. Start with a prediction. The same starting cells and turn order make the effect of changing one digit visible.
+- **On paper** — [Print the student sheet and teacher key](classroom/Dwarf-vs-Imp.pdf) or [adapt the editable text](classroom/Dwarf-vs-Imp.md). Hand out page one. Page two includes an optional puzzle about odd and even numbers.
+- **On a Mac** — Choose **Help → Dwarf vs Imp — Five-Minute Lesson** or press **Shift-Command-I**. Click a cell or press **1**, **2** or **3**, then **Return** to continue. The practice window leaves your workspace alone.
+
+| Predict Imp’s first write | Trace an instruction in the Nano core |
+| --- | --- |
+| [![Three numbered cell choices for Imp’s first move.](https://lcww1.github.io/core-war-support/media/06-your-turn.png)](https://lcww1.github.io/core-war-support/media/06-your-turn.png) | [![An 80-cell board shows Imp copying MOV from cell 30 to 31.](https://lcww1.github.io/core-war-support/media/03-nano.png)](https://lcww1.github.io/core-war-support/media/03-nano.png) |
+
+## Investigate a battle
+
+Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.
+
+The app runs offline. The [keyboard and accessibility guide](docs/help.md#keyboard-and-accessibility) covers VoiceOver, motion, contrast and ways to distinguish warriors without colour.
+
+[![Four bombers and two replicators leave diagonal tracks in the core.](https://lcww1.github.io/core-war-support/media/08-diagonals.png)](https://lcww1.github.io/core-war-support/media/08-diagonals.png)
 
 ## Build and test
 
@@ -43,3 +53,11 @@ The SwiftPM development app uses a different storage location from the sandboxed
 ## Credits
 
 A. K. Dewdney and David Jones developed Core War. This project supplies a Swift implementation and annotated examples for learning. See [sources and acknowledgements](THIRD_PARTY_NOTICES.md).
+
+## About the source edition
+
+This free, open-source edition has its own sandbox. It omits the official icon, Store submission files and production signing configuration. For a fork choose your own bundle identifier, support contact and privacy notice. Use the sandboxed Xcode target for a separate workspace.
+
+The original software, project-authored examples and accompanying documentation are available under the [MIT licence](LICENSE). Keep that notice with copies and substantial portions. The screenshots and video above are hosted on the project website. See [source credits](THIRD_PARTY_NOTICES.md) for the separate historical references.
+
+[Source edition privacy](MacApp/Privacy.md) · [Warrior credits](docs/help.md#warrior-credits) · [Mac app support](https://lcww1.github.io/core-war-support/support.html)
