@@ -3,6 +3,7 @@ import SwiftUI
 public struct RingLessonView: View {
     public static let windowID = "imp-ring"
     @State private var lesson = RingLesson()
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init() {}
@@ -30,6 +31,9 @@ public struct RingLessonView: View {
         } diagram: {
             if let frame = lesson.frame { trace(frame) }
         } finish: {
+            Button("Next experiment · Can one hit stop all three Imps?") {
+                openWindow(id: HitLessonView.windowID)
+            }
             Button("Finish experiment") { dismissWindow(id: Self.windowID) }
         }
     }
@@ -41,11 +45,11 @@ public struct RingLessonView: View {
             })) {
                 ForEach(RingTrial.spacings, id: \.self) { Text(String($0)) }
             }.pickerStyle(.segmented)
-            Picker("Core size", selection: Binding(get: { lesson.trial.size }, set: {
-                lesson.configure(RingTrial(size: $0, spacing: lesson.trial.spacing))
-            })) {
-                ForEach(RingTrial.sizes, id: \.self) { Text(String($0)) }
-            }
+            CourseNumberControl(title: "Core size", range: RingTrial.sizes,
+                                value: Binding(get: { lesson.trial.size }, set: { size in
+                lesson.configure(RingTrial(size: size, spacing: lesson.trial.spacing))
+                announceFeedback("Core size \(size). Turn 6. Choose Short, Exact or Long.")
+            }))
             if let previous = lesson.previous { Text("Previous · \(previous)").font(.callout.bold()) }
         }
     }

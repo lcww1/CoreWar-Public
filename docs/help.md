@@ -78,9 +78,19 @@ Choose **Help → How do three Imps form a ring?**, use the Field Guide or conti
 
 1. **Follow the queue.** Read clockwise from cell 0 at the top. Thick marks show MOV instructions, an arrow shows a copy and the numbers locate the waiting processes. The outlined card is next to run. Click an answer or press **1**, **2** or **3**, then **Return** to continue after a correct prediction.
 2. **Watch the timing.** Use **Start**, **Previous**, **Next** and **Last** to replay the unlocked turns. Compare the contents of cell 4 on turns 4 and 5. Watch what happens to the first process on turn 8 when you enlarge the core.
-3. **Try a different ring.** Short, Exact and Long describe where the turn 7 copy lands relative to the cell the first process needs. Change the spacing or core size to make a new prediction, then choose **Last** to count the survivors.
+3. **Try a different ring.** Short, Exact and Long describe where the turn 7 copy lands relative to the cell the first process needs. Change the spacing or use the minus and plus buttons to change the core size. The **[** and **]** keys decrease and increase the size. Press **1**, **2** or **3** to predict, then choose **Last** to count the survivors.
 
 The isolated core has 77 to 83 cells and allows six instructions per warrior. Imp Ring loads at 0 and acts first. The other warrior jumps in place at 40. The trial ends when the last Imp stops or after turn 13. Turn 1 is engine cycle 0.
+
+### 7. Can one hit stop all three Imps?
+
+Choose **Help → Can one hit stop all three Imps?**, use the Field Guide or continue from experiment 6. Allow ten minutes. The [browser experiment, worksheet and teacher notes](https://lcww1.github.io/core-war-support/hit.html) also work without the app.
+
+1. **Watch both moves.** Follow the target cell before either warrior moves, after Imp Ring copies and at the end of the turn. Click an answer or press **1**, **2** or **3**, then **Return** to continue after a correct prediction.
+2. **Compare the queues.** Use **Start**, **Previous**, **Next** and **Last** to replay unlocked turns. Check cell 58 after turn 8 in two trials. Count how many processes are left each time.
+3. **Try a different shot.** Choose a target. Use the minus and plus buttons or **[** and **]** to change the firing turn. Predict Early, Hit or Late. Choose **Last** to see whether anyone survives.
+
+Imp Ring loads at 0 in an isolated 80-cell core. One Shot loads at 40, acts second and fires once. The trial ends when the last Imp stops or after turn 13. Turn 1 is engine cycle 0.
 
 ## Quick start
 

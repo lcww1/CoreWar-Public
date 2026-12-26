@@ -82,6 +82,18 @@ struct RingLessonTests {
         #expect(lesson.stage == .wrap && lesson.turn == 4 && lesson.trial == RingTrial())
     }
 
+    @Test @MainActor func immediatePredictionsAfterSizeChanges() {
+        let lesson = RingLesson()
+        for _ in 0..<5 { lesson.predict(lesson.correct); lesson.advance() }
+        lesson.predict(1)
+        for size in [79, 80, 81, 82, 83, 82, 81, 80, 79, 78, 77] {
+            lesson.configure(RingTrial(size: size))
+            #expect(lesson.turn == 6 && lesson.choice == nil)
+            lesson.predict(size < 80 ? 2 : size == 80 ? 1 : 0)
+            #expect(lesson.answered && lesson.turn == 7)
+        }
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["RING_CAPTURES"] != nil))
     @MainActor func renderCourse() async throws {
         let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["RING_CAPTURES"]))

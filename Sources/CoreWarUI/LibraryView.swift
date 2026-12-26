@@ -492,6 +492,9 @@ struct GuideDetail: View {
                 Button("6. How do three Imps form a ring?", systemImage: "circle.dotted") {
                     openWindow(id: RingLessonView.windowID)
                 }
+                Button("7. Can one hit stop all three Imps?", systemImage: "scope") {
+                    openWindow(id: HitLessonView.windowID)
+                }
             }
             if page == .dewdney {
                 // The one page with real layout (translation table + code).

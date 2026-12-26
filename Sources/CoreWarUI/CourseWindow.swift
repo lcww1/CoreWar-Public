@@ -143,3 +143,34 @@ struct CoursePredictions: View {
         .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
     }
 }
+
+/// Keep number shortcuts available while changing a trial. A native popup can
+/// still be tracking its menu when the next prediction key arrives.
+struct CourseNumberControl: View {
+    let title: String
+    let range: ClosedRange<Int>
+    @Binding var value: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Button { value = max(range.lowerBound, value - 1) } label: {
+                Image(systemName: "minus")
+            }
+            .keyboardShortcut("[", modifiers: [])
+            .disabled(value <= range.lowerBound)
+            .accessibilityLabel("Decrease \(title.lowercased())")
+            .help("Decrease \(title.lowercased())  [")
+            Text(String(value)).bold().monospacedDigit().frame(minWidth: 25)
+                .accessibilityLabel("\(title) \(value)")
+            Button { value = min(range.upperBound, value + 1) } label: {
+                Image(systemName: "plus")
+            }
+            .keyboardShortcut("]", modifiers: [])
+            .disabled(value >= range.upperBound)
+            .accessibilityLabel("Increase \(title.lowercased())")
+            .help("Increase \(title.lowercased())  ]")
+            Text("Keys [ and ]").font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}

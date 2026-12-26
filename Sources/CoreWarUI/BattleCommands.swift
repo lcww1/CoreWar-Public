@@ -80,6 +80,7 @@ public struct BattleCommands: Commands {
             Button("Why does Gemini drift?") { openWindow(id: GeminiLessonView.windowID) }
             Button("How does Fang trap an Imp?") { openWindow(id: FangLessonView.windowID) }
             Button("How do three Imps form a ring?") { openWindow(id: RingLessonView.windowID) }
+            Button("Can one hit stop all three Imps?") { openWindow(id: HitLessonView.windowID) }
             Button("Core War Help") {
                 session.guideRequested = true
                 openWindow(id: LibraryWindowID.id)

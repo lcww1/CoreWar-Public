@@ -65,7 +65,7 @@ struct DwarfLessonTests {
         }
     }
 
-    @Test @MainActor func backRetryRunAndRestart() async throws {
+    @Test(.timeLimit(.minutes(2))) @MainActor func backRetryRunAndRestart() async throws {
         let lesson = DwarfLesson()
         lesson.advance()
         lesson.predict(0)
@@ -82,8 +82,9 @@ struct DwarfLessonTests {
         lesson.configure(DwarfRace(.five, start: 4292))
         #expect(!lesson.running && lesson.result == nil)
         lesson.predict(0)
-        let limit = ContinuousClock.now + .seconds(10)
-        while lesson.running && ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(10)) }
+        // Rendering the course can hold the main actor across several turns of the
+        // event loop. Let the test timeout cancel the wait instead of reading a partial result.
+        while lesson.running { try await Task.sleep(for: .milliseconds(10)) }
         #expect(lesson.result?.contains("5601") == true)
         #expect(lesson.previousTrial == nil)
         lesson.configure(DwarfRace(.five, start: 4293))

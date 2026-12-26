@@ -62,6 +62,11 @@ struct CoreWarApp: App {
         }
         .defaultSize(width: 960, height: 670)
 
+        Window("Can one hit stop all three Imps?", id: HitLessonView.windowID) {
+            HitLessonView()
+        }
+        .defaultSize(width: 960, height: 670)
+
         Window("Dwarf vs Imp", id: IntroLessonView.windowID) {
             IntroLessonView()
         }

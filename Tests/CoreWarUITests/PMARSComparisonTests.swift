@@ -148,6 +148,14 @@ import CoreWarKit
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
         }
 
+        for target in HitTrial.targets {
+            for shot in HitTrial.shots {
+                let trial = HitTrial(target: target, shot: shot)
+                let code = try trial.programs()
+                try compare(code[0], code[1], trial.config, distance: RingTrial.marker)
+            }
+        }
+
         for size in RingTrial.sizes {
             for spacing in RingTrial.spacings {
                 let trial = RingTrial(size: size, spacing: spacing)
@@ -306,24 +314,37 @@ import CoreWarKit
         for size in RingTrial.sizes {
             for spacing in RingTrial.spacings {
                 let trial = RingTrial(size: size, spacing: spacing)
-                let sources = try trial.programs()
-                let code = try sources.map {
-                    try Assembler.assembleOrThrow($0, config: trial.config, warriorCount: 2)
-                }
-                let loaded = try Loader.place(code, config: trial.config, addresses: [0, RingTrial.marker])
-                var engine = Engine(config: trial.config, warriors: loaded)
-                let expected = engine.run(maxSteps: 2 * trial.config.maxCycles).map { step in
-                    var ir = step.instruction
-                    ir.aValue = DecodeLine.signed(ir.aValue, size)
-                    ir.bValue = DecodeLine.signed(ir.bValue, size)
-                    // cdb prints only the address for a blank DAT.F $0, $0.
-                    let op = ir == .background ? "" : ir.description.filter { !$0.isWhitespace }
-                    return "\(step.pc) " + op
-                }
-                let actual = try debuggerTrace(sources, config: trial.config,
-                                               distance: RingTrial.marker, count: expected.count)
-                #expect(actual == expected, "Ring size \(size), spacing \(spacing)")
+                try compareRingTrace(trial.programs(), trial.config, "Ring size \(size), spacing \(spacing)")
             }
         }
+    }
+
+    @Test(.enabled(if: executable != nil && ProcessInfo.processInfo.environment["PMARS_CDB"] == "1"))
+    func hitInstructionTraces() throws {
+        for target in HitTrial.targets {
+            for shot in HitTrial.shots {
+                let trial = HitTrial(target: target, shot: shot)
+                try compareRingTrace(trial.programs(), trial.config, "Target \(target), shot \(shot)")
+            }
+        }
+    }
+
+    private func compareRingTrace(_ sources: [String], _ config: BattleConfig, _ label: String) throws {
+        let code = try sources.map {
+            try Assembler.assembleOrThrow($0, config: config, warriorCount: 2)
+        }
+        let loaded = try Loader.place(code, config: config, addresses: [0, RingTrial.marker])
+        var engine = Engine(config: config, warriors: loaded)
+        let expected = engine.run(maxSteps: 2 * config.maxCycles).map { step in
+            var ir = step.instruction
+            ir.aValue = DecodeLine.signed(ir.aValue, config.coreSize)
+            ir.bValue = DecodeLine.signed(ir.bValue, config.coreSize)
+            // cdb prints only the address for a blank DAT.F $0, $0.
+            let op = ir == .background ? "" : ir.description.filter { !$0.isWhitespace }
+            return "\(step.pc) " + op
+        }
+        let actual = try debuggerTrace(sources, config: config,
+                                       distance: RingTrial.marker, count: expected.count)
+        #expect(actual == expected, "\(label)")
     }
 }

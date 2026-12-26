@@ -86,6 +86,17 @@ Try seven core sizes and three spacings. The Mac runs the launcher and displays 
 | Student worksheet with an 80-cell ring and queue trace | [One-page PDF](classroom/Ring-student.pdf) | [Markdown](classroom/Ring-student.md) |
 | Teacher notes with worked answers and an 8,000-cell challenge | [One-page PDF](classroom/Ring-teacher.pdf) | [Markdown](classroom/Ring-teacher.md) |
 
+### 7. Can one hit stop all three Imps?
+
+**[Run the ten-minute experiment](https://lcww1.github.io/core-war-support/hit.html)** or choose **Help → Can one hit stop all three Imps?** on the Mac. Fire a single shot at cell 58. In two trials the cell ends turn 8 holding DAT. Why do different numbers of Imps survive?
+
+Watch both writes in order and follow the missing copies through the queue. Try three targets and seven firing turns. The browser independently models all 269 turns. All 21 outcomes and 535 instruction fetches agree with pMARS.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with a timing table and queue trace | [One-page PDF](classroom/Hit-student.pdf) | [Markdown](classroom/Hit-student.md) |
+| Teacher notes with worked answers and a reversed turn order | [One-page PDF](classroom/Hit-teacher.pdf) | [Markdown](classroom/Hit-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.
