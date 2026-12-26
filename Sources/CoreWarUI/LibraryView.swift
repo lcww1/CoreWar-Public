@@ -489,6 +489,9 @@ struct GuideDetail: View {
                 Button("5. How does Fang trap an Imp?", systemImage: "arrow.triangle.branch") {
                     openWindow(id: FangLessonView.windowID)
                 }
+                Button("6. How do three Imps form a ring?", systemImage: "circle.dotted") {
+                    openWindow(id: RingLessonView.windowID)
+                }
             }
             if page == .dewdney {
                 // The one page with real layout (translation table + code).

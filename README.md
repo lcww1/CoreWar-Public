@@ -75,6 +75,17 @@ Try three strides and seven starting positions. All 21 trials end in a tie. Only
 | Student worksheet with a two-player trace and a new trap to aim | [One-page PDF](classroom/Fang-student.pdf) | [Markdown](classroom/Fang-student.md) |
 | Teacher notes with answers, process queues and a third jump to investigate | [One-page PDF](classroom/Fang-teacher.pdf) | [Markdown](classroom/Fang-teacher.md) |
 
+### 6. How do three Imps form a ring?
+
+**[Run the ten-minute experiment](https://lcww1.github.io/core-war-support/ring.html)** or choose **Help → How do three Imps form a ring?** on the Mac. A copy travels 27 cells while the process moves just one. Follow three processes around an 80-cell core. What happens if you give them one more cell?
+
+Try seven core sizes and three spacings. The Mac runs the launcher and displays the live queue after each turn. The browser independently models all 255 turns. All 21 outcomes and 492 instruction fetches agree with pMARS. To include the debugger comparison in the test suite, set both PMARS to your interactive pMARS binary and PMARS_CDB to 1.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with an 80-cell ring and queue trace | [One-page PDF](classroom/Ring-student.pdf) | [Markdown](classroom/Ring-student.md) |
+| Teacher notes with worked answers and an 8,000-cell challenge | [One-page PDF](classroom/Ring-teacher.pdf) | [Markdown](classroom/Ring-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.

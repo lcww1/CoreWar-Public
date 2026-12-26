@@ -72,6 +72,16 @@ Choose **Help → How does Fang trap an Imp?**, open the Field Guide or continue
 
 The experiment uses an isolated 800-cell Tiny core. Fang loads at 0 and starts at 2. Imp starts at 20 to 26. Fang acts first on every turn. Turn 1 is engine cycle 0. Both warriors survive to the 14-turn limit even when Imp runs Fang’s code.
 
+### 6. How do three Imps form a ring?
+
+Choose **Help → How do three Imps form a ring?**, use the Field Guide or continue from experiment 5. Allow ten minutes. The [browser experiment, worksheet and teacher notes](https://lcww1.github.io/core-war-support/ring.html) also work without the app.
+
+1. **Follow the queue.** Read clockwise from cell 0 at the top. Thick marks show MOV instructions, an arrow shows a copy and the numbers locate the waiting processes. The outlined card is next to run. Click an answer or press **1**, **2** or **3**, then **Return** to continue after a correct prediction.
+2. **Watch the timing.** Use **Start**, **Previous**, **Next** and **Last** to replay the unlocked turns. Compare the contents of cell 4 on turns 4 and 5. Watch what happens to the first process on turn 8 when you enlarge the core.
+3. **Try a different ring.** Short, Exact and Long describe where the turn 7 copy lands relative to the cell the first process needs. Change the spacing or core size to make a new prediction, then choose **Last** to count the survivors.
+
+The isolated core has 77 to 83 cells and allows six instructions per warrior. Imp Ring loads at 0 and acts first. The other warrior jumps in place at 40. The trial ends when the last Imp stops or after turn 13. Turn 1 is engine cycle 0.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.

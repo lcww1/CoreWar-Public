@@ -3,6 +3,7 @@ import SwiftUI
 public struct FangLessonView: View {
     public static let windowID = "fang-trap"
     @State private var lesson = FangLesson()
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init() {}
@@ -30,6 +31,9 @@ public struct FangLessonView: View {
         } diagram: {
             if let frame = lesson.frame { trace(frame) }
         } finish: {
+            Button("Next experiment · How do three Imps form a ring?") {
+                openWindow(id: RingLessonView.windowID)
+            }
             Button("Finish experiment") { dismissWindow(id: Self.windowID) }
         }
     }

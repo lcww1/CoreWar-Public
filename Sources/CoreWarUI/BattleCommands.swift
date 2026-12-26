@@ -79,6 +79,7 @@ public struct BattleCommands: Commands {
             Button("How does Seeker find Mice?") { openWindow(id: SeekerLessonView.windowID) }
             Button("Why does Gemini drift?") { openWindow(id: GeminiLessonView.windowID) }
             Button("How does Fang trap an Imp?") { openWindow(id: FangLessonView.windowID) }
+            Button("How do three Imps form a ring?") { openWindow(id: RingLessonView.windowID) }
             Button("Core War Help") {
                 session.guideRequested = true
                 openWindow(id: LibraryWindowID.id)
