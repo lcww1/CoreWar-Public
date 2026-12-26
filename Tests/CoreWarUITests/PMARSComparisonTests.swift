@@ -142,6 +142,15 @@ import CoreWarKit
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
         }
 
+        // Stop just after the selected Gemini landing, or on early death.
+        for plan in GeminiTrial.Plan.allCases {
+            for goal in GeminiTrial.hops {
+                let trial = GeminiTrial(plan: plan, goal: goal)
+                let code = try trial.programs()
+                try compare(code[0], code[1], trial.config, distance: GeminiTrial.idle)
+            }
+        }
+
         // The 73-turn Seeker challenge ends at the first possible Mice split.
         for stride in SeekerTrial.strides {
             for base in SeekerTrial.bases {

@@ -47,6 +47,11 @@ struct CoreWarApp: App {
         }
         .defaultSize(width: 960, height: 670)
 
+        Window("Why does Gemini drift?", id: GeminiLessonView.windowID) {
+            GeminiLessonView()
+        }
+        .defaultSize(width: 960, height: 670)
+
         Window("Dwarf vs Imp", id: IntroLessonView.windowID) {
             IntroLessonView()
         }

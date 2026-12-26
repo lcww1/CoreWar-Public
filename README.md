@@ -53,6 +53,17 @@ Try three strides and seven load addresses. Can you find a run where Seeker chec
 | Student worksheet with a search trace and a one-cell shift | [One-page PDF](classroom/Seeker-student.pdf) | [Markdown](classroom/Seeker-student.md) |
 | Teacher notes with worked answers and a new search rule to test | [One-page PDF](classroom/Seeker-teacher.pdf) | [Markdown](classroom/Seeker-teacher.md) |
 
+### 4. Why does Gemini drift?
+
+**[Run the ten-minute debugging experiment](https://lcww1.github.io/core-war-support/gemini.html)** or choose **Help → Why does Gemini drift?** on the Mac. Trace the number inside a pointer as Gemini copies itself. A fixed jump works once, then lands one cell early. Can you repair the copy while keeping the same jump?
+
+Compare three versions over two to eight hops. The Mac runs each battle from scratch. The browser models the copy loop and the tests compare all 462 displayed frames with the engine. All 21 outcomes agree with pMARS.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with a pointer trace and a repair to test | [One-page PDF](classroom/Gemini-student.pdf) | [Markdown](classroom/Gemini-student.md) |
+| Teacher notes with worked answers and a wraparound challenge | [One-page PDF](classroom/Gemini-teacher.pdf) | [Markdown](classroom/Gemini-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.

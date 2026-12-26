@@ -3,6 +3,7 @@ import SwiftUI
 public struct SeekerLessonView: View {
     public static let windowID = "seeker-scan"
     @State private var lesson = SeekerLesson()
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init() {}
@@ -30,6 +31,9 @@ public struct SeekerLessonView: View {
         } diagram: {
             if let replay = lesson.replay { trace(replay) }
         } finish: {
+            Button("Next experiment · Why does Gemini drift?") {
+                openWindow(id: GeminiLessonView.windowID)
+            }
             Button("Finish experiment") { dismissWindow(id: Self.windowID) }
         }
     }

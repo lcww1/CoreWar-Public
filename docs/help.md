@@ -52,6 +52,16 @@ Choose **Help → How does Seeker find Mice?**, open it in the Field Guide or us
 
 This isolated Tiny battle has 800 cells. Each turn Seeker executes first, then Mice. Turn 1 is cycle 0. Seeker loads at 0. Mice occupies 14 cells and begins running three cells after its load address. A split on turn 73 means both survive the classroom limit and tie. Free play can run longer.
 
+### 4. Why does Gemini drift?
+
+Choose **Help → Why does Gemini drift?**, use the Field Guide or continue from the last step of experiment 3. Allow ten minutes. The [browser activity, worksheet and teacher notes](https://lcww1.github.io/core-war-support/gemini.html) can be used without the Mac.
+
+1. **Trace the pointer.** Each row shows the first three cells of a nine-cell program. Add the destination pointer’s address to its B-field to find where the next write lands. Predict with a click or a numbered key. Press **Return** after a correct answer.
+2. **Test the second jump.** Use **Start**, **Previous**, **Next** and **Last** to compare key turns. Check what gets copied on turn 6 and what changes on turn 45. A heavy outline marks the jump target. Compare what runs at 202 on turn 93 before and after the repair.
+3. **Predict the landing.** Follow uses the pointer to find the new MOV. Fixed jumps 100 cells from the current entry. Reset restores the copied pointer to 99 before making the same fixed jump. Try all three at hop 2 and again at hop 8. Choose **Stop** if Gemini runs DAT before it can continue.
+
+Each trial uses an isolated 800-cell Tiny core. Gemini loads at 0 and begins at 2. A second program at 760 jumps in place. Each hop takes 46 turns. The trial ends on the first instruction after the selected jump, or earlier if Gemini stops. Turn 1 is engine cycle 0. Two survivors at the limit means a tie.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.
