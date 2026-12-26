@@ -62,6 +62,16 @@ Choose **Help → Why does Gemini drift?**, use the Field Guide or continue from
 
 Each trial uses an isolated 800-cell Tiny core. Gemini loads at 0 and begins at 2. A second program at 760 jumps in place. Each hop takes 46 turns. The trial ends on the first instruction after the selected jump, or earlier if Gemini stops. Turn 1 is engine cycle 0. Two survivors at the limit means a tie.
 
+### 5. How does Fang trap an Imp?
+
+Choose **Help → How does Fang trap an Imp?**, open the Field Guide or continue from experiment 4. Allow ten minutes. The [browser activity, worksheet and teacher notes](https://lcww1.github.io/core-war-support/fang.html) also work without the app.
+
+1. **Aim a jump.** Read Fang’s move first, then Imp’s. The five cells show memory after both moves. The heavy outline follows the pointer and then stays on the second target. Click a prediction or press **1**, **2** or **3**. Use **Return** to continue after a correct answer.
+2. **Find the next instruction.** Imp’s queue lists the next address first. Compare turns 8, 9 and 10 with **Previous** and **Next**. On step 4, go forward to turn 11 to see both warriors run the same instruction.
+3. **Change the timing.** At stride 11 compare starts 20, 21 and 22. Choose **Erase** if Imp overwrites the second jump, **Trap** if it runs the jump, or **Past** if it has already moved beyond it. Predict to unlock all 14 turns. Try to trap Imp at strides 12 and 13.
+
+The experiment uses an isolated 800-cell Tiny core. Fang loads at 0 and starts at 2. Imp starts at 20 to 26. Fang acts first on every turn. Turn 1 is engine cycle 0. Both warriors survive to the 14-turn limit even when Imp runs Fang’s code.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.

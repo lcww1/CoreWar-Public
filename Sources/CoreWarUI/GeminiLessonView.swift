@@ -3,6 +3,7 @@ import SwiftUI
 public struct GeminiLessonView: View {
     public static let windowID = "gemini-drift"
     @State private var lesson = GeminiLesson()
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init() {}
@@ -30,6 +31,9 @@ public struct GeminiLessonView: View {
         } diagram: {
             if let frame = lesson.frame { trace(frame) }
         } finish: {
+            Button("Next experiment · How does Fang trap an Imp?") {
+                openWindow(id: FangLessonView.windowID)
+            }
             Button("Finish experiment") { dismissWindow(id: Self.windowID) }
         }
     }

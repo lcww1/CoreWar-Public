@@ -64,6 +64,17 @@ Compare three versions over two to eight hops. The Mac runs each battle from scr
 | Student worksheet with a pointer trace and a repair to test | [One-page PDF](classroom/Gemini-student.pdf) | [Markdown](classroom/Gemini-student.md) |
 | Teacher notes with worked answers and a wraparound challenge | [One-page PDF](classroom/Gemini-teacher.pdf) | [Markdown](classroom/Gemini-teacher.md) |
 
+### 5. How does Fang trap an Imp?
+
+**[Run the ten-minute experiment](https://lcww1.github.io/core-war-support/fang.html)** or choose **Help → How does Fang trap an Imp?** on the Mac. At the start of turn 9, Imp is about to read a cell. Fang gets to write there first. Move Imp one cell either way, then use the process queue to explain what changed.
+
+Try three strides and seven starting positions. All 21 trials end in a tie. Only three catch Imp with the second jump. The browser replay matches the Mac engine across all 294 turns. The pMARS debugger confirms the sequence of 588 instructions.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with a two-player trace and a new trap to aim | [One-page PDF](classroom/Fang-student.pdf) | [Markdown](classroom/Fang-student.md) |
+| Teacher notes with answers, process queues and a third jump to investigate | [One-page PDF](classroom/Fang-teacher.pdf) | [Markdown](classroom/Fang-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.

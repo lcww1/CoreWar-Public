@@ -9,7 +9,7 @@ import CoreWarKit
     private static let executable = ProcessInfo.processInfo.environment["PMARS"]
 
     private func runPMARS(_ arguments: [String], in directory: URL,
-                          expectingRejection: Bool = false) throws -> String {
+                          expectingRejection: Bool = false, commands: String? = nil) throws -> String {
         let binary = try #require(Self.executable)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
@@ -18,6 +18,12 @@ import CoreWarKit
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
+        if let commands {
+            let input = Pipe()
+            process.standardInput = input
+            input.fileHandleForWriting.write(Data(commands.utf8))
+            input.fileHandleForWriting.closeFile()
+        }
         try process.run()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
@@ -142,6 +148,13 @@ import CoreWarKit
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
         }
 
+        for stride in FangTrial.strides {
+            for start in FangTrial.starts {
+                let code = try FangTrial(stride: stride, start: start).programs()
+                try compare(code[0], code[1], FangTrial.config, distance: start)
+            }
+        }
+
         // Stop just after the selected Gemini landing, or on early death.
         for plan in GeminiTrial.Plan.allCases {
             for goal in GeminiTrial.hops {
@@ -236,5 +249,43 @@ import CoreWarKit
                     "JMP 0", config, distance: 4000, rounds: 3)
         try compare("LDP.AB #0, 1\nSEQ.B #2, #0\nJMP 0\nDAT 0,0",
                     "JMP 0", config, distance: 4000, rounds: 3)
+    }
+
+    // Every Fang trial ties at 14 turns, so a score alone cannot verify
+    // capture. The interactive pMARS build can also print every fetch.
+    @Test(.enabled(if: executable != nil && ProcessInfo.processInfo.environment["PMARS_CDB"] == "1"))
+    func fangInstructionTraces() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let config = FangTrial.config
+        let commands = String(repeating: "step\n", count: 2 * config.maxCycles - 1) + "go\ngo\n"
+        for stride in FangTrial.strides {
+            for start in FangTrial.starts {
+                let trial = FangTrial(stride: stride, start: start)
+                let files = try trial.programs().enumerated().map { index, source in
+                    let file = directory.appendingPathComponent("w\(index).red")
+                    try Data(source.utf8).write(to: file)
+                    return file.path
+                }
+                let output = try runPMARS(["-b", "-e", "-s", String(config.coreSize),
+                    "-c", String(config.maxCycles), "-l", String(config.maxLength),
+                    "-d", String(config.minSeparation), "-p", String(config.maxProcesses),
+                    "-F", String(start)] + files, in: directory, commands: commands)
+                // cdb prints the next instruction before each step. Ignore
+                // its extra display after the end-of-round notification.
+                let trace = output.components(separatedBy: "End of round").first ?? ""
+                let actual = trace.replacingOccurrences(of: "(cdb)", with: "")
+                    .split(whereSeparator: \.isNewline).compactMap { line -> String? in
+                        let parts = line.split(whereSeparator: \.isWhitespace)
+                        guard let field = parts.first, let pc = Int(field) else { return nil }
+                        return "\(pc) " + parts.dropFirst().joined()
+                    }
+                let expected = try trial.run().frames.flatMap { [$0.fang, $0.imp] }.map {
+                    "\($0.pc) " + $0.instruction.filter { !$0.isWhitespace }
+                }
+                #expect(actual == expected, "Fang stride \(stride), Imp start \(start)")
+            }
+        }
     }
 }

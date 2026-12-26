@@ -486,6 +486,9 @@ struct GuideDetail: View {
                 Button("4. Why does Gemini drift?", systemImage: "doc.on.doc") {
                     openWindow(id: GeminiLessonView.windowID)
                 }
+                Button("5. How does Fang trap an Imp?", systemImage: "arrow.triangle.branch") {
+                    openWindow(id: FangLessonView.windowID)
+                }
             }
             if page == .dewdney {
                 // The one page with real layout (translation table + code).
