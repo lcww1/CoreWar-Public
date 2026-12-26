@@ -67,6 +67,11 @@ struct CoreWarApp: App {
         }
         .defaultSize(width: 960, height: 670)
 
+        Window("Can one bit win four rounds?", id: BitLessonView.windowID) {
+            BitLessonView()
+        }
+        .defaultSize(width: 960, height: 670)
+
         Window("Dwarf vs Imp", id: IntroLessonView.windowID) {
             IntroLessonView()
         }

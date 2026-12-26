@@ -97,6 +97,17 @@ Watch both writes in order and follow the missing copies through the queue. Try 
 | Student worksheet with a timing table and queue trace | [One-page PDF](classroom/Hit-student.pdf) | [Markdown](classroom/Hit-student.md) |
 | Teacher notes with worked answers and a reversed turn order | [One-page PDF](classroom/Hit-teacher.pdf) | [Markdown](classroom/Hit-teacher.md) |
 
+### 8. Can one bit win four rounds?
+
+**[Run the ten-minute experiment](https://lcww1.github.io/core-war-support/bit.html)** or choose **Help → Can one bit win four rounds?** on the Mac. The core resets between rounds and the first move changes hands. Can you time a single shot using only a card marked 0 on one side and 1 on the other?
+
+Compare two versions of One Bit that differ by one digit in Redcode. The Mac uses the match engine and private P-space. The independent browser model agrees on all 120 rounds. The pMARS debugger confirmed 3,044 instruction fetches across 30 matches.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with a two-sided card and match table | [One-page PDF](classroom/Bit-student.pdf) | [Markdown](classroom/Bit-student.md) |
+| Teacher notes with worked answers and a change of schedule | [One-page PDF](classroom/Bit-teacher.pdf) | [Markdown](classroom/Bit-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.

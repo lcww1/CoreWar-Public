@@ -92,6 +92,16 @@ Choose **Help → Can one hit stop all three Imps?**, use the Field Guide or con
 
 Imp Ring loads at 0 in an isolated 80-cell core. One Shot loads at 40, acts second and fires once. The trial ends when the last Imp stops or after turn 13. Turn 1 is engine cycle 0.
 
+### 8. Can one bit win four rounds?
+
+Choose **Help → Can one bit win four rounds?**, use the Field Guide or continue from experiment 7. Allow ten minutes. The [browser experiment, worksheet and teacher notes](https://lcww1.github.io/core-war-support/bit.html) also work without the app.
+
+1. **Compare two rounds.** Check who goes first, then look at the three events at the target. Click an answer or press **1**, **2** or **3**. Press **Return** after a correct prediction to continue.
+2. **Follow the bit.** Use **Start**, **Previous**, **Next** and **Last** to replay the rounds you have unlocked. The Out value in one round becomes In for the next. One Bit adds In to its base turn to decide when to fire.
+3. **Plan a match.** Choose Fixed or Flip, a target and a base turn. The minus and plus buttons or **[** and **]** change the base. Predict the number of wins to reveal all four rounds. Try to win four times at each target.
+
+The lesson runs isolated matches in an 80-cell core with Imp Ring at 0 and One Bit at 40. The starter alternates. Each round lasts up to 13 turns. Each new match starts with 0 in private P-space slot 1.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.

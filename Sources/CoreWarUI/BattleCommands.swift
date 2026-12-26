@@ -81,6 +81,7 @@ public struct BattleCommands: Commands {
             Button("How does Fang trap an Imp?") { openWindow(id: FangLessonView.windowID) }
             Button("How do three Imps form a ring?") { openWindow(id: RingLessonView.windowID) }
             Button("Can one hit stop all three Imps?") { openWindow(id: HitLessonView.windowID) }
+            Button("Can one bit win four rounds?") { openWindow(id: BitLessonView.windowID) }
             Button("Core War Help") {
                 session.guideRequested = true
                 openWindow(id: LibraryWindowID.id)

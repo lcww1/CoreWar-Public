@@ -3,6 +3,7 @@ import SwiftUI
 public struct HitLessonView: View {
     public static let windowID = "one-shot"
     @State private var lesson = HitLesson()
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init() {}
@@ -30,6 +31,9 @@ public struct HitLessonView: View {
         } diagram: {
             if let frame = lesson.frame { trace(frame) }
         } finish: {
+            Button("Next experiment · Can one bit win four rounds?") {
+                openWindow(id: BitLessonView.windowID)
+            }
             Button("Finish experiment") { dismissWindow(id: Self.windowID) }
         }
     }

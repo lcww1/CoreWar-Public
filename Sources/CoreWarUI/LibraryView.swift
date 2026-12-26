@@ -495,6 +495,9 @@ struct GuideDetail: View {
                 Button("7. Can one hit stop all three Imps?", systemImage: "scope") {
                     openWindow(id: HitLessonView.windowID)
                 }
+                Button("8. Can one bit win four rounds?", systemImage: "memorychip") {
+                    openWindow(id: BitLessonView.windowID)
+                }
             }
             if page == .dewdney {
                 // The one page with real layout (translation table + code).

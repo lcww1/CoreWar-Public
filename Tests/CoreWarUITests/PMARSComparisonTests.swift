@@ -148,6 +148,16 @@ import CoreWarKit
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
         }
 
+        // A minimum separation of 40 in 80 cells fixes every round's placement.
+        for target in BitTrial.targets {
+            for rule in BitTrial.Rule.allCases {
+                for base in BitTrial.bases {
+                    let code = try BitTrial(target: target, base: base, rule: rule).programs()
+                    try compare(code[0], code[1], BitTrial.config, distance: 40, rounds: BitTrial.rounds)
+                }
+            }
+        }
+
         for target in HitTrial.targets {
             for shot in HitTrial.shots {
                 let trial = HitTrial(target: target, shot: shot)
@@ -268,7 +278,7 @@ import CoreWarKit
     }
 
     private func debuggerTrace(_ sources: [String], config: BattleConfig,
-                               distance: Int, count: Int) throws -> [String] {
+                               distance: Int, count: Int, rounds: Int = 1) throws -> [String] {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -281,7 +291,7 @@ import CoreWarKit
         let output = try runPMARS(["-b", "-e", "-s", String(config.coreSize),
             "-c", String(config.maxCycles), "-l", String(config.maxLength),
             "-d", String(config.minSeparation), "-p", String(config.maxProcesses),
-            "-F", String(distance)] + files, in: directory, commands: commands)
+            "-F", String(distance), "-r", String(rounds)] + files, in: directory, commands: commands)
         // cdb prints the next instruction before each step. Ignore
         // its extra display after the end-of-round notification.
         let trace = output.components(separatedBy: "End of round").first ?? ""
@@ -329,6 +339,31 @@ import CoreWarKit
         }
     }
 
+    @Test(.enabled(if: executable != nil && ProcessInfo.processInfo.environment["PMARS_CDB"] == "1"))
+    func bitInstructionTraces() throws {
+        for target in BitTrial.targets {
+            for rule in BitTrial.Rule.allCases {
+                for base in BitTrial.bases {
+                    let trial = BitTrial(target: target, base: base, rule: rule)
+                    var expected = [String]()
+                    _ = try trial.run { expected.append(debuggerLine($0, size: BitTrial.config.coreSize)) }
+                    let actual = try debuggerTrace(trial.programs(), config: BitTrial.config,
+                                                   distance: 40, count: expected.count, rounds: BitTrial.rounds)
+                    #expect(actual == expected, "Target \(target), \(rule.rawValue), base \(base)")
+                }
+            }
+        }
+    }
+
+    private func debuggerLine(_ step: StepRecord, size: Int) -> String {
+        var ir = step.instruction
+        ir.aValue = DecodeLine.signed(ir.aValue, size)
+        ir.bValue = DecodeLine.signed(ir.bValue, size)
+        // cdb prints only the address for a blank DAT.F $0, $0.
+        let op = ir == .background ? "" : ir.description.filter { !$0.isWhitespace }
+        return "\(step.pc) " + op
+    }
+
     private func compareRingTrace(_ sources: [String], _ config: BattleConfig, _ label: String) throws {
         let code = try sources.map {
             try Assembler.assembleOrThrow($0, config: config, warriorCount: 2)
@@ -336,12 +371,7 @@ import CoreWarKit
         let loaded = try Loader.place(code, config: config, addresses: [0, RingTrial.marker])
         var engine = Engine(config: config, warriors: loaded)
         let expected = engine.run(maxSteps: 2 * config.maxCycles).map { step in
-            var ir = step.instruction
-            ir.aValue = DecodeLine.signed(ir.aValue, config.coreSize)
-            ir.bValue = DecodeLine.signed(ir.bValue, config.coreSize)
-            // cdb prints only the address for a blank DAT.F $0, $0.
-            let op = ir == .background ? "" : ir.description.filter { !$0.isWhitespace }
-            return "\(step.pc) " + op
+            debuggerLine(step, size: config.coreSize)
         }
         let actual = try debuggerTrace(sources, config: config,
                                        distance: RingTrial.marker, count: expected.count)
