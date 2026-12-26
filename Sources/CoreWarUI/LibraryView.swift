@@ -474,6 +474,9 @@ struct GuideDetail: View {
                 Button("Dwarf vs Imp · Five-minute lesson", systemImage: "graduationcap.fill") {
                     openWindow(id: IntroLessonView.windowID)
                 }
+                Button("Why does Dwarf miss? · Computing course", systemImage: "circle.hexagongrid") {
+                    openWindow(id: DwarfLessonView.windowID)
+                }
             }
             if page == .dewdney {
                 // The one page with real layout (translation table + code).

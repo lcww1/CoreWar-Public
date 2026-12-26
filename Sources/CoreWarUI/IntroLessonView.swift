@@ -43,6 +43,7 @@ private struct LessonContent: View {
     let lesson: IntroLesson
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
     @AccessibilityFocusState private var readingTitle: Bool
     @FocusState private var editing: Bool
 
@@ -271,6 +272,9 @@ private struct LessonContent: View {
                 Text("Try another seed in free play. Starting positions and turn order can change the result.")
             }
             .padding(.top, 6)
+        }
+        Button("Next experiment · Why does Dwarf miss?") {
+            openWindow(id: DwarfLessonView.windowID)
         }
         Button("Finish lesson") { close() }
             .buttonStyle(.borderedProminent)

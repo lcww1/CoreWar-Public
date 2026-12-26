@@ -8,6 +8,8 @@ import CoreWarKit
 public struct BattleCommands: Commands {
     private let session: BattleSession
     @FocusedValue(\.introLesson) private var lesson
+    @FocusedValue(\.dwarfLesson) private var dwarf
+    private var practicing: Bool { lesson != nil || dwarf != nil }
     @Environment(\.openWindow) private var openWindow
 
     public init(session: BattleSession) {
@@ -21,7 +23,7 @@ public struct BattleCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Warrior") { session.addBlankWarrior() }
                 .keyboardShortcut("n")
-                .disabled(lesson != nil || !session.canAddWarrior)
+                .disabled(practicing || !session.canAddWarrior)
             Button("New Battle Window") { openWindow(id: "main") }
                 .keyboardShortcut("n", modifiers: [.command, .option])
         }
@@ -64,7 +66,7 @@ public struct BattleCommands: Commands {
                 }
                 .disabled(session.recoveredDrafts.isEmpty)
             }
-            .disabled(lesson != nil)
+            .disabled(practicing)
         }
 
         // The system Help menu otherwise points at a Help Book that doesn't
@@ -72,6 +74,7 @@ public struct BattleCommands: Commands {
         CommandGroup(replacing: .help) {
             Button("Dwarf vs Imp — Five-Minute Lesson") { openWindow(id: IntroLessonView.windowID) }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("Why does Dwarf miss?") { openWindow(id: DwarfLessonView.windowID) }
             Button("Core War Help") {
                 session.guideRequested = true
                 openWindow(id: LibraryWindowID.id)
@@ -118,22 +121,22 @@ public struct BattleCommands: Commands {
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(session.engine == nil || session.phase == .ended)
             }
-            .disabled(lesson != nil)
+            .disabled(practicing)
             Button("Step Back") {
                 if let lesson { lesson.stepBack() }
                 else { session.stepBack() }
             }
             .keyboardShortcut(",", modifiers: .command)
-            .disabled(lesson.map { $0.page != .loss || $0.currentMoment == .before || $0.isRunning } ?? !session.canStepBack)
+            .disabled(dwarf != nil || (lesson.map { $0.page != .loss || $0.currentMoment == .before || $0.isRunning } ?? !session.canStepBack))
             Divider()
             Button(lesson == nil ? "Reset" : "Reload and Run") {
                 if let lesson { Task { await lesson.runVariation() } }
                 else { session.reset() }
             }
             .keyboardShortcut("r")
-            .disabled(lesson.map { $0.page != .edit || $0.digit != "5" } ?? false)
-            Button("Restart Lesson") { lesson?.restart() }
-                .disabled(lesson == nil)
+            .disabled(dwarf != nil || (lesson.map { $0.page != .edit || $0.digit != "5" } ?? false))
+            Button("Restart Lesson") { lesson?.restart(); dwarf?.restart() }
+                .disabled(!practicing)
             Group {
                 Button("New Seed") { session.rollNewSeed() }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
@@ -157,7 +160,7 @@ public struct BattleCommands: Commands {
                 Button("Battle Focus") { session.battleFocusMode.toggle() }
                     .keyboardShortcut("f", modifiers: [.command, .shift])
             }
-            .disabled(lesson != nil)
+            .disabled(practicing)
         }
     }
 }

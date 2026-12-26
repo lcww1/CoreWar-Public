@@ -32,6 +32,11 @@ struct CoreWarApp: App {
             #endif
         }
 
+        Window("Why does Dwarf miss?", id: DwarfLessonView.windowID) {
+            DwarfLessonView()
+        }
+        .defaultSize(width: 960, height: 670)
+
         Window("Dwarf vs Imp", id: IntroLessonView.windowID) {
             IntroLessonView()
         }

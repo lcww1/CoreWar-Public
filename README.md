@@ -2,7 +2,7 @@
 
 **Can a program survive after a rival rewrites its code?** Two tiny programs take turns in a ring of 8,000 memory cells. Imp copies itself one cell ahead. Dwarf lays traps. Predict a move, rewind the three turns that decide the battle, then change one digit.
 
-**[Try the five-minute browser lesson](https://lcww1.github.io/core-war-support/#lesson)** · [Classroom materials](#teach-the-experiment) · [Build the Mac app](#build-and-test) · [User guide](docs/help.md)
+**[Try the five-minute browser lesson](https://lcww1.github.io/core-war-support/#lesson)** · [Computing course](#computing-course) · [Classroom materials](#teach-the-experiment) · [Build the Mac app](#build-and-test) · [User guide](docs/help.md)
 
 [![Watch the 20-second Mac preview. Six replicators leave colourful bands across the memory grid, with process counts charted on the right.](https://lcww1.github.io/core-war-support/media/07-replicators.png)](https://lcww1.github.io/core-war-support/media/Core-War.mp4)
 
@@ -17,6 +17,19 @@
 | Predict Imp’s first write | Trace an instruction in the Nano core |
 | --- | --- |
 | [![Three numbered cell choices for Imp’s first move.](https://lcww1.github.io/core-war-support/media/06-your-turn.png)](https://lcww1.github.io/core-war-support/media/06-your-turn.png) | [![An 80-cell board shows Imp copying MOV from cell 30 to 31.](https://lcww1.github.io/core-war-support/media/03-nano.png)](https://lcww1.github.io/core-war-support/media/03-nano.png) |
+
+## Computing course
+
+### 1. Why does Dwarf miss?
+
+**[Start the ten-minute experiment](https://lcww1.github.io/core-war-support/dwarf.html)** or choose **Help → Why does Dwarf miss?** in this source edition. Start on paper with a 20-cell ring. Find out why a stride of three reaches every cell, then follow a moving target. Move Imp one cell forward. Can the same code turn a tie into a win?
+
+Try the twelve combinations of starting cell and stride in the last step. The browser calculates the two addresses at each drop. The Mac app runs each trial in a separate Standard battle. The tests check the actual writes around the near miss and compare the outcomes with pMARS.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with ring, trace and exit question | [One-page PDF](classroom/Dwarf-student.pdf) | [Markdown](classroom/Dwarf-student.md) |
+| Teacher notes with timing, worked answers and extensions | [One-page PDF](classroom/Dwarf-teacher.pdf) | [Markdown](classroom/Dwarf-teacher.md) |
 
 ## Investigate a battle
 

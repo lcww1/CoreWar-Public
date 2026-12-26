@@ -142,6 +142,14 @@ import CoreWarUI
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
         }
 
+        // The course fixes Dwarf at 3413. pMARS rotates both starts by -3413.
+        for stride in [4, 5] {
+            let dwarf = Scenarios.dwarfSource.replacingOccurrences(of: "#4,", with: "#\(stride),")
+            for start in 4289...4294 {
+                try compare(dwarf, Scenarios.impSource, .standard, distance: start - 3413)
+            }
+        }
+
         for config in [BattleConfig.standard, .tiny] {
             for distance in [config.minSeparation, config.coreSize / 3, config.coreSize / 2] {
                 for (i, first) in Library.entries.enumerated() {

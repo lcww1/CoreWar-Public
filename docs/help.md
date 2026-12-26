@@ -20,6 +20,18 @@ Choose **Help → Dwarf vs Imp — Five-Minute Lesson** or press **⌘⇧I**. Yo
 4. Replace the **4** with **5** in Dwarf’s ADD instruction. Use **⌘R** or **Return** to reload and run. Only the stride changes. The Standard core, Random placement, seed 42 and turn order stay fixed.
 5. Use **1–4** to compare the takeover, each warrior’s next turn and the final score. Open **Why does one digit matter?** for the arithmetic behind the result.
 
+## Computing course
+
+### 1. Why does Dwarf miss?
+
+Choose **Help → Why does Dwarf miss?**, open the experiment from the Field Guide, or follow the link at the end of **Dwarf vs Imp**. Allow ten minutes. A [browser version and printable materials](https://lcww1.github.io/core-war-support/dwarf.html) are available separately.
+
+1. **Mark a ring.** Use **Next mark** to add the stride to the current cell. Read the numbered path below the diagram. **Complete loop** goes to the first repeat. Compare the number of different cells for strides of 3, 4 and 5. The ring models a single pointer.
+2. **Follow a moving target.** In an 8,000-cell core Dwarf acts first. Use **Closest pass**, then **Previous**. Compare the cell Dwarf writes with the cell Imp will run on that turn. Drop 0 is the first write. Does the gap ever become zero?
+3. **Test your rule.** Choose a stride and an Imp start, then predict **Hit** or **Miss**. An independent Standard battle checks your prediction. Change just one setting. The previous trial stays visible for comparison until you leave this step.
+
+Click an answer or press its numbered key. Press **Return** to continue after a correct answer. You can retry, go back or restart. Practice leaves the free-play battle and saved work alone.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.
