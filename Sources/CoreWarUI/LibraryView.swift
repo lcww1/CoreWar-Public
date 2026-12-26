@@ -474,8 +474,11 @@ struct GuideDetail: View {
                 Button("Dwarf vs Imp · Five-minute lesson", systemImage: "graduationcap.fill") {
                     openWindow(id: IntroLessonView.windowID)
                 }
-                Button("Why does Dwarf miss? · Computing course", systemImage: "circle.hexagongrid") {
+                Button("1. Why does Dwarf miss?", systemImage: "circle.hexagongrid") {
                     openWindow(id: DwarfLessonView.windowID)
+                }
+                Button("2. Can an Imp be everywhere at once?", systemImage: "person.2") {
+                    openWindow(id: ImpLessonView.windowID)
                 }
             }
             if page == .dewdney {

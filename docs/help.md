@@ -32,6 +32,16 @@ Choose **Help → Why does Dwarf miss?**, open the experiment from the Field Gui
 
 Click an answer or press its numbered key. Press **Return** to continue after a correct answer. You can retry, go back or restart. Practice leaves the free-play battle and saved work alone.
 
+### 2. Can an Imp be everywhere at once?
+
+Choose **Help → Can an Imp be everywhere at once?**, use the Field Guide, or select **Next experiment** on the final page of **Why does Dwarf miss?** Allow ten minutes. The [browser experiment and printable materials](https://lcww1.github.io/core-war-support/imp.html) also work without the Mac app.
+
+1. **Follow the queue.** Letters show where the processes will run. The front entry gets the next Imp turn. The heavy outline marks the cell Imp just wrote. Choose **Start**, **Previous**, **Next** or **Last** to inspect the trace.
+2. **Compare three launches.** Every run spends its first turn on a jump or a split. Compare the furthest MOV cell after six turns. Watch what happens when two processes are waiting at one address.
+3. **Save Clock.** Choose a launch and the number of ticks. Predict whether Clock will copy or stop. The replay opens at the decisive turn. Step back once, then change only the deadline or the launch and try again.
+
+The practice match uses 80 cells and a 20-cycle limit. Each numbered turn starts with one Imp instruction followed by one Clock instruction. Turn 1 corresponds to engine cycle 0. Imp starts at 0 and Clock at 8. Clock counts down with DJN, then moves to 9 to run DAT. Saving Clock is the classroom challenge. Under the game rules both surviving warriors tie.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import CoreWarKit
-import CoreWarUI
+@testable import CoreWarUI
 
 /// Optional external oracle. Set PMARS to the absolute path of a local pMARS
 /// command-line binary. Nothing is downloaded or linked into the application.
@@ -140,6 +140,14 @@ import CoreWarUI
                 counts[outcome.survivors.count == 1 ? outcome.survivors[0] : 2] += 1
             }
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
+        }
+
+        // Three launch instructions against each Clock deadline.
+        for launch in ImpTrial.Launch.allCases {
+            for ticks in ImpTrial.ticks {
+                let code = ImpTrial(launch, deadline: ticks).programs
+                try compare(code[0], code[1], ImpTrial.config, distance: ImpTrial.clock)
+            }
         }
 
         // The course fixes Dwarf at 3413. pMARS rotates both starts by -3413.

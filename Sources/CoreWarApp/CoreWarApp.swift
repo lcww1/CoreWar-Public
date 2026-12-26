@@ -37,6 +37,11 @@ struct CoreWarApp: App {
         }
         .defaultSize(width: 960, height: 670)
 
+        Window("Can an Imp be everywhere at once?", id: ImpLessonView.windowID) {
+            ImpLessonView()
+        }
+        .defaultSize(width: 960, height: 670)
+
         Window("Dwarf vs Imp", id: IntroLessonView.windowID) {
             IntroLessonView()
         }

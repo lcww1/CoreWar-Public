@@ -31,6 +31,17 @@ Try the twelve combinations of starting cell and stride in the last step. The br
 | Student worksheet with ring, trace and exit question | [One-page PDF](classroom/Dwarf-student.pdf) | [Markdown](classroom/Dwarf-student.md) |
 | Teacher notes with timing, worked answers and extensions | [One-page PDF](classroom/Dwarf-teacher.pdf) | [Markdown](classroom/Dwarf-teacher.md) |
 
+### 2. Can an Imp be everywhere at once?
+
+**[Run the ten-minute queue experiment](https://lcww1.github.io/core-war-support/imp.html)** or choose **Help → Can an Imp be everywhere at once?** on the Mac. A trail of identical instructions can hide a single running process. Give Imp a second process, predict which one moves next and find out why both might be waiting for the same cell.
+
+In the final challenge, race a countdown with three launch instructions and seven deadlines. Step back through the deciding turns. The Mac runs isolated 20-cycle battles. The browser models the two programs through the deciding turn. All 21 outcomes have been checked against pMARS.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with a six-turn queue and a countdown challenge | [One-page PDF](classroom/Imp-student.pdf) | [Markdown](classroom/Imp-student.md) |
+| Teacher notes with a worked trace and a one-tick extension | [One-page PDF](classroom/Imp-teacher.pdf) | [Markdown](classroom/Imp-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.

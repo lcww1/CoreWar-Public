@@ -1,131 +1,41 @@
 import SwiftUI
 
-private struct DwarfLessonKey: FocusedValueKey {
-    typealias Value = DwarfLesson
-}
-
-extension FocusedValues {
-    var dwarfLesson: DwarfLesson? {
-        get { self[DwarfLessonKey.self] }
-        set { self[DwarfLessonKey.self] = newValue }
-    }
-}
-
 public struct DwarfLessonView: View {
     public static let windowID = "dwarf-miss"
     @State private var lesson = DwarfLesson()
     @Environment(\.dismissWindow) private var dismissWindow
-    @AccessibilityFocusState private var readingTitle: Bool
+    @Environment(\.openWindow) private var openWindow
 
     public init() {}
     init(lesson: DwarfLesson) { _lesson = State(initialValue: lesson) }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "graduationcap.fill").font(.title).foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading) {
-                    Text("Why does Dwarf miss?").font(.title2.bold())
-                    Text("Computing course  ·  10 minutes  ·  Experiment 1")
-                        .foregroundStyle(.secondary)
+        CourseWindow(title: "Why does Dwarf miss?", number: 1, id: Self.windowID, lesson: lesson,
+                     index: lesson.stage.rawValue, steps: DwarfLesson.Stage.allCases.count,
+                     heading: lesson.stage.title, answered: lesson.answered,
+                     back: lesson.back, advance: lesson.advance) {
+            Text(lesson.stage.text)
+            if lesson.stage == .lab { settings }
+            CoursePredictions(prompt: lesson.stage.prompt, options: lesson.stage.choices,
+                              feedback: lesson.feedback, answered: lesson.answered, running: lesson.running) { index in
+                lesson.predict(index)
+                if let feedback = lesson.feedback {
+                    announceFeedback(feedback + (lesson.answered ? " Press Return to continue." : ""))
                 }
-                Spacer()
-                Button("Restart", systemImage: "arrow.counterclockwise") { lesson.restart() }
-                Button("Close") { close() }
-            }.padding(18)
-            Divider()
-            HStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        let progress = "Step \(lesson.stage.rawValue + 1) of \(DwarfLesson.Stage.allCases.count)"
-                        Text(progress).font(.headline).foregroundStyle(.secondary)
-                        ProgressView(value: Double(lesson.stage.rawValue + 1),
-                                     total: Double(DwarfLesson.Stage.allCases.count)).accessibilityHidden(true)
-                        Text(lesson.stage.title).font(.title.bold())
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityLabel("\(progress). \(lesson.stage.title)")
-                            .accessibilityFocused($readingTitle)
-                            .task {
-                                await Task.yield()
-                                if !Task.isCancelled { readingTitle = true }
-                            }
-                        Text(lesson.stage.text)
-                        if lesson.stage == .lab { settings }
-                        predictions
-                        if lesson.stage == .lab {
-                            Text("Can you find a win and a tie with the same stride? Explain which starting gaps allow a hit.")
-                        }
-                    }
-                    .lineSpacing(3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(22)
-                }
-                .id(lesson.stage)
-                .frame(minWidth: 380, idealWidth: 416, maxWidth: 470)
-                Divider()
-                ScrollView {
-                    VStack(spacing: 9) {
-                        if lesson.stage == .ring || lesson.stage == .pattern { ringPanel }
-                        else { racePanel }
-                    }.frame(maxWidth: .infinity).padding(14)
-                }.id(lesson.stage)
             }
-            Divider()
-            HStack {
-                Button("Back") { lesson.back() }.disabled(lesson.stage == .ring)
-                Spacer()
-                if lesson.stage == .lab {
-                    Button("Finish experiment") { close() }.disabled(lesson.running)
-                } else {
-                    Button("Continue") { lesson.advance() }
-                        .buttonStyle(.borderedProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!lesson.answered)
-                }
-            }.padding(16)
+            if lesson.stage == .lab {
+                Text("Can you find a win and a tie with the same stride? Explain which starting gaps allow a hit.")
+            }
+        } diagram: {
+            if lesson.stage == .ring || lesson.stage == .pattern { ringPanel }
+            else { racePanel }
+        } finish: {
+            Button("Next experiment · Can an Imp be everywhere at once?") {
+                openWindow(id: ImpLessonView.windowID)
+            }
+            Button("Finish experiment") { dismissWindow(id: Self.windowID) }.disabled(lesson.running)
         }
-        .frame(minWidth: 810, minHeight: 590)
-        .focusedSceneValue(\.dwarfLesson, lesson)
         .onChange(of: lesson.result) { _, message in if let message { announceFeedback(message) } }
-        .onDisappear { lesson.restart() }
-    }
-
-    private var predictions: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(lesson.stage.prompt, systemImage: "cursorarrow.click").font(.headline)
-            Text(lesson.stage.choices.count == 3 ? "Choose an answer or press 1, 2 or 3." : "Choose an answer or press 1 or 2.")
-            HStack {
-                ForEach(Array(lesson.stage.choices.enumerated()), id: \.offset) { index, value in
-                    let key = String(index + 1)
-                    Button {
-                        lesson.predict(index)
-                        if let feedback = lesson.feedback {
-                            announceFeedback(feedback + (lesson.answered ? " Press Return to continue." : ""))
-                        }
-                    } label: {
-                        HStack {
-                            Text(key).font(.caption.bold()).frame(width: 16, height: 18)
-                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder())
-                            Text(value).font(.title3.bold().monospacedDigit())
-                        }.frame(maxWidth: .infinity, minHeight: 32)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
-                    .accessibilityLabel("Choose \(value)")
-                    .accessibilityHint("Press \(key)")
-                    .disabled(lesson.running)
-                }
-            }
-            if lesson.running {
-                ProgressView("Running the Standard battle…").controlSize(.small)
-            } else if let message = lesson.feedback {
-                Label(message, systemImage: lesson.answered ? "checkmark.circle" : "arrow.uturn.backward")
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(14)
-        .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var settings: some View {
@@ -240,7 +150,6 @@ public struct DwarfLessonView: View {
         announceFeedback("Drop \(row.k). Dwarf \(row.target). Imp \(row.imp). Gap \(row.gap).")
     }
 
-    private func close() { dismissWindow(id: Self.windowID) }
 }
 
 private struct MarkingDiagram: View {

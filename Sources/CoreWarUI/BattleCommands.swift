@@ -8,8 +8,8 @@ import CoreWarKit
 public struct BattleCommands: Commands {
     private let session: BattleSession
     @FocusedValue(\.introLesson) private var lesson
-    @FocusedValue(\.dwarfLesson) private var dwarf
-    private var practicing: Bool { lesson != nil || dwarf != nil }
+    @FocusedValue(\.courseLesson) private var course
+    private var practicing: Bool { lesson != nil || course != nil }
     @Environment(\.openWindow) private var openWindow
 
     public init(session: BattleSession) {
@@ -75,6 +75,7 @@ public struct BattleCommands: Commands {
             Button("Dwarf vs Imp — Five-Minute Lesson") { openWindow(id: IntroLessonView.windowID) }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
             Button("Why does Dwarf miss?") { openWindow(id: DwarfLessonView.windowID) }
+            Button("Can an Imp be everywhere at once?") { openWindow(id: ImpLessonView.windowID) }
             Button("Core War Help") {
                 session.guideRequested = true
                 openWindow(id: LibraryWindowID.id)
@@ -127,15 +128,15 @@ public struct BattleCommands: Commands {
                 else { session.stepBack() }
             }
             .keyboardShortcut(",", modifiers: .command)
-            .disabled(dwarf != nil || (lesson.map { $0.page != .loss || $0.currentMoment == .before || $0.isRunning } ?? !session.canStepBack))
+            .disabled(course != nil || (lesson.map { $0.page != .loss || $0.currentMoment == .before || $0.isRunning } ?? !session.canStepBack))
             Divider()
             Button(lesson == nil ? "Reset" : "Reload and Run") {
                 if let lesson { Task { await lesson.runVariation() } }
                 else { session.reset() }
             }
             .keyboardShortcut("r")
-            .disabled(dwarf != nil || (lesson.map { $0.page != .edit || $0.digit != "5" } ?? false))
-            Button("Restart Lesson") { lesson?.restart(); dwarf?.restart() }
+            .disabled(course != nil || (lesson.map { $0.page != .edit || $0.digit != "5" } ?? false))
+            Button("Restart Lesson") { lesson?.restart(); course?.restart() }
                 .disabled(!practicing)
             Group {
                 Button("New Seed") { session.rollNewSeed() }
