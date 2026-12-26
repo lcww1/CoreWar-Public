@@ -84,6 +84,14 @@ public enum Library {
                 known.insert(prior.replacingOccurrences(
                     of: "Two pointers move the program one instruction at a time.",
                     with: "The first mobile warrior — ancestor of every replicator."))
+            case "Seeker":
+                for edition in [source, prior] {
+                    known.insert(edition.replacingOccurrences(
+                        of: ";strategy Scan every STEPth cell. A nonzero B-field triggers a\n;strategy write, even on data or my own code. I skip instructions\n;strategy with B equal to zero.",
+                        with: ";strategy Scan every STEPth cell; anything with a non-zero b-field\n;strategy is alive, so bomb it. Faster coverage than blind bombing —\n;strategy but the scan can find my own code too. Real scanners\n;strategy add self-avoidance; feel free to try.")
+                        .replacingOccurrences(of: "; B zero? keep scanning",
+                                              with: "; empty (b-field zero)? keep scanning"))
+                }
             case "Fang":
                 known.insert(prior.replacingOccurrences(
                     of: "at my pit. SPL keeps a child in the pit while the parent\n;strategy continues into my bombing loop.",
@@ -225,21 +233,20 @@ public enum Library {
             id: "seeker",
             name: "Seeker",
             archetype: "The hunter",
-            whatToWatch: "Read pulses sweeping the core in strides — a scanner looks before it shoots. When the sweep crosses live code, the bombs follow. And watch what happens when it eventually scans its own cells: the classic scanner self-wound.",
+            whatToWatch: "Follow each read. Seeker tests just the B-field. Which instructions does it pass over? Watch what happens when a scan reaches Seeker’s own code.",
             suggestedOpponentID: "mice",
             source: """
             ;redcode-94
             ;name Seeker
             \(credit("Scanner example written for this app. It tests the B-field before bombing."))
-            ;strategy Scan every STEPth cell; anything with a non-zero b-field
-            ;strategy is alive, so bomb it. Faster coverage than blind bombing —
-            ;strategy but the scan can find my own code too. Real scanners
-            ;strategy add self-avoidance; feel free to try.
+            ;strategy Scan every STEPth cell. A nonzero B-field triggers a
+            ;strategy write, even on data or my own code. I skip instructions
+            ;strategy with B equal to zero.
             STEP    EQU     7
                     ORG     scan
             ptr     DAT     #0, #12         ; scan pointer (starts past my code)
             scan    ADD.AB  #STEP, $ptr     ; stride forward
-                    JMZ.B   $scan, @ptr     ; empty (b-field zero)? keep scanning
+                    JMZ.B   $scan, @ptr     ; B zero? keep scanning
                     MOV.I   $bomb, @ptr     ; found something — bomb it
                     JMP     $scan
             bomb    DAT     #0, #0

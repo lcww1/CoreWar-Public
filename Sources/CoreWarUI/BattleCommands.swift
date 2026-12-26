@@ -76,6 +76,7 @@ public struct BattleCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .shift])
             Button("Why does Dwarf miss?") { openWindow(id: DwarfLessonView.windowID) }
             Button("Can an Imp be everywhere at once?") { openWindow(id: ImpLessonView.windowID) }
+            Button("How does Seeker find Mice?") { openWindow(id: SeekerLessonView.windowID) }
             Button("Core War Help") {
                 session.guideRequested = true
                 openWindow(id: LibraryWindowID.id)

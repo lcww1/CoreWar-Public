@@ -42,6 +42,16 @@ Choose **Help → Can an Imp be everywhere at once?**, use the Field Guide, or s
 
 The practice match uses 80 cells and a 20-cycle limit. Each numbered turn starts with one Imp instruction followed by one Clock instruction. Turn 1 corresponds to engine cycle 0. Imp starts at 0 and Clock at 8. Clock counts down with DJN, then moves to 9 to run DAT. Saving Clock is the classroom challenge. Under the game rules both surviving warriors tie.
 
+### 3. How does Seeker find Mice?
+
+Choose **Help → How does Seeker find Mice?**, open it in the Field Guide or use **Next experiment** at the end of experiment 2. Allow ten minutes. The [browser lesson and handouts](https://lcww1.github.io/core-war-support/seeker.html) work independently.
+
+1. **Predict the next check.** Seeker adds its stride to a pointer, then reads the B-field at that address. Choose with a click or a numbered key. Press **Return** after a correct answer. The underlined addresses show where Mice loaded. A dot marks a skip and an exclamation mark marks a flag.
+2. **Compare cell 40.** Follow the same search twice, moving Mice from 31 to 32. The recorded value is what Seeker read at the time. Compare the turns on which Seeker checks, writes and Mice runs the cell.
+3. **Beat the first split.** Choose a stride and a load address, then predict **Stop** or **Split**. The replay opens near Mice. Use **Start**, **Previous**, **Next** and **Last** to inspect every check. Change one setting to compare with your previous trial.
+
+This isolated Tiny battle has 800 cells. Each turn Seeker executes first, then Mice. Turn 1 is cycle 0. Seeker loads at 0. Mice occupies 14 cells and begins running three cells after its load address. A split on turn 73 means both survive the classroom limit and tie. Free play can run longer.
+
 ## Quick start
 
 The app opens into a loaded battle — Dwarf vs. Imp, paused at cycle 0.

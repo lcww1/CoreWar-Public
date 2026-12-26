@@ -42,6 +42,17 @@ In the final challenge, race a countdown with three launch instructions and seve
 | Student worksheet with a six-turn queue and a countdown challenge | [One-page PDF](classroom/Imp-student.pdf) | [Markdown](classroom/Imp-student.md) |
 | Teacher notes with a worked trace and a one-tick extension | [One-page PDF](classroom/Imp-teacher.pdf) | [Markdown](classroom/Imp-teacher.md) |
 
+### 3. How does Seeker find Mice?
+
+**[Try the ten-minute search experiment](https://lcww1.github.io/core-war-support/seeker.html)** or choose **Help → How does Seeker find Mice?** on the Mac. Follow a scanner that tests one number in each cell. Move Mice one cell along and see how the same search can pass over a working jump in one battle and stop Mice in the next.
+
+Try three strides and seven load addresses. Can you find a run where Seeker checks the very instruction that starts a child process and never raises a flag? The browser replays the Mac engine’s readings. All 21 results agree with pMARS at the 73-turn limit.
+
+| Classroom resource | Print | Adapt |
+| --- | --- | --- |
+| Student worksheet with a search trace and a one-cell shift | [One-page PDF](classroom/Seeker-student.pdf) | [Markdown](classroom/Seeker-student.md) |
+| Teacher notes with worked answers and a new search rule to test | [One-page PDF](classroom/Seeker-teacher.pdf) | [Markdown](classroom/Seeker-teacher.md) |
+
 ## Investigate a battle
 
 Write a warrior in Redcode, run it against up to seven opponents and follow each write back to its source. Try [Imp](Examples/warriors/imp.red) and [Dwarf](Examples/warriors/dwarf.red) first. In free play, press **Command-G** to inspect a cell, **Option-Command-T** to focus the timeline and the arrow keys to step through history.

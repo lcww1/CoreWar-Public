@@ -4,6 +4,7 @@ import SwiftUI
 public struct ImpLessonView: View {
     public static let windowID = "imp-queue"
     @State private var lesson = ImpLesson()
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init() {}
@@ -31,6 +32,9 @@ public struct ImpLessonView: View {
         } diagram: {
             if let frame = lesson.frame { trace(frame) }
         } finish: {
+            Button("Next experiment · How does Seeker find Mice?") {
+                openWindow(id: SeekerLessonView.windowID)
+            }
             Button("Finish experiment") { dismissWindow(id: Self.windowID) }
         }
     }

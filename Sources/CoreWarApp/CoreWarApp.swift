@@ -42,6 +42,11 @@ struct CoreWarApp: App {
         }
         .defaultSize(width: 960, height: 670)
 
+        Window("How does Seeker find Mice?", id: SeekerLessonView.windowID) {
+            SeekerLessonView()
+        }
+        .defaultSize(width: 960, height: 670)
+
         Window("Dwarf vs Imp", id: IntroLessonView.windowID) {
             IntroLessonView()
         }

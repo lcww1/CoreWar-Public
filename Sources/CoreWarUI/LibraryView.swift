@@ -437,7 +437,7 @@ private struct TemplateDetail: View {
                 .foregroundStyle(.secondary)
         case .scanner:
             Stepper("Stride: \(scannerStride)", value: $scannerStride, in: 2...400)
-            Text("Scanners look before they shoot: cells with non-zero b-fields are 'alive'. Zero-b warriors are invisible to this scan — try one.")
+            Text("This scanner writes DAT wherever it reads a nonzero B-field. It can hit data and skip a working instruction. Try it against Mice.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .replicator:
@@ -479,6 +479,9 @@ struct GuideDetail: View {
                 }
                 Button("2. Can an Imp be everywhere at once?", systemImage: "person.2") {
                     openWindow(id: ImpLessonView.windowID)
+                }
+                Button("3. How does Seeker find Mice?", systemImage: "magnifyingglass") {
+                    openWindow(id: SeekerLessonView.windowID)
                 }
             }
             if page == .dewdney {

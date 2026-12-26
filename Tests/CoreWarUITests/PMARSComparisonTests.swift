@@ -142,6 +142,14 @@ import CoreWarKit
             #expect(counts == expected, "\(pair.map(\.displayName)), M=\(config.coreSize), d=\(distance), cycles=\(config.maxCycles), rounds=\(rounds)")
         }
 
+        // The 73-turn Seeker challenge ends at the first possible Mice split.
+        for stride in SeekerTrial.strides {
+            for base in SeekerTrial.bases {
+                let code = try SeekerTrial(stride: stride, base: base).programs()
+                try compare(code[0], code[1], SeekerTrial.config, distance: base)
+            }
+        }
+
         // Three launch instructions against each Clock deadline.
         for launch in ImpTrial.Launch.allCases {
             for ticks in ImpTrial.ticks {
